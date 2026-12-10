@@ -1,3 +1,5 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%;background:#050b18}[hidden]{display:none!important}img{max-width:100%}</style></head><body>
 <title>Koinot Jangi</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -641,3 +643,5 @@ LANG=$('lang').value;syncMenu();applyLang();$('goalm').textContent=SYSTEMS[$('sy
 $('go').onclick=()=>{$('result').hidden=true;try{audio=audio||new AudioContext();audio.resume()}catch(e){}level=$('lv').value;if($('sys').value!==curSys)buildSystem($('sys').value);reset();on=true;$('menu').hidden=true;$('go').blur()};
 buildSystem('quyosh');reset();requestAnimationFrame(loop);
 </script>
+
+</body></html>
