@@ -1,0 +1,643 @@
+<title>Koinot Jangi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: to'liq ekran 3D sahna, ustida telemetriya va boshqaruv */
+:root{--bg:#07101f;--fg:#e8f0ff;--dim:#8ea3c7;--you:#5ee0c8;--foe:#ff7a8a;--sun:#ffc857;--panel:rgba(13,26,48,.85);color-scheme:dark}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#app{position:relative;height:100%}canvas{display:block}
+.hud{position:absolute;top:10px;left:max(16px,env(safe-area-inset-left,0px));background:var(--panel);padding:10px 14px;border-radius:8px;font:13px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.hud b{color:var(--you)}.hud i{color:var(--foe);font-style:normal;font-weight:700}#c{position:absolute;top:calc(min(200px,34vw) + 62px);right:max(16px,env(safe-area-inset-right,0px))}#warn{position:absolute;bottom:90px;left:16px;right:16px;text-align:center;color:var(--sun);font-weight:700;pointer-events:none}#map{position:absolute;top:10px;right:max(16px,env(safe-area-inset-right,0px));width:min(200px,34vw);height:min(200px,34vw);background:var(--panel);border:1px solid var(--dim);border-radius:10px;cursor:pointer}#map.big{width:min(420px,80vw,65vh);height:min(420px,80vw,65vh);z-index:1}
+.hud{max-width:calc(66vw - 78px)}#z,#c{padding:8px 10px;font-size:13px}#fact{position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:150px;max-width:min(320px,calc(100% - 32px));box-sizing:border-box;background:var(--panel);border:1px solid var(--you);border-radius:10px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.45}#fact b,#fact span,#fact small{display:block}#fact b{color:var(--you);margin-bottom:4px}#fact small{color:var(--dim);margin-top:6px}#fact{z-index:2}#ask,#opts button{display:block;width:100%;margin-top:8px;padding:9px 12px;font-size:14px;text-align:left}#fx{position:absolute;top:4px;right:4px;padding:4px 9px;border:0;background:none}
+#z{position:absolute;top:calc(min(200px,34vw) + 18px);right:max(16px,env(safe-area-inset-right,0px))}
+.pad{position:absolute;bottom:16px;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));display:flex;justify-content:space-between;gap:8px}
+.pad{align-items:flex-end}.pad div{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.pad div:first-child{flex-wrap:nowrap}.pad div:last-child{min-width:0}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--dim);border-radius:10px;padding:13px 9px;font:600 15px system-ui;cursor:pointer;touch-action:none}
+button:focus-visible{outline:2px solid var(--sun)}
+p{color:var(--dim);line-height:1.5}
+select{background:var(--bg);color:var(--fg);border:1px solid var(--dim);border-radius:8px;padding:8px;font:15px system-ui}#go{background:var(--you);color:#04201b;border:0}
+
+/* telefon: ixcham panel, ikki bosh barmoq uchun tugmalar */
+button,.hud,#map{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}button:active{background:var(--you);color:#04201b}
+
+/* kirish menyusi */
+#menu{position:absolute;inset:0;display:flex;padding:16px;z-index:3;overflow:auto;background:radial-gradient(ellipse at 50% -10%,rgba(94,224,200,.16),transparent 55%),radial-gradient(ellipse at 90% 100%,rgba(255,122,138,.12),transparent 50%),rgba(4,9,20,.88);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+#menu button{touch-action:manipulation}
+.card{margin:auto;width:100%;max-width:460px;display:grid;gap:16px;align-content:start}
+.card header{text-align:center}.logo{width:44px;height:44px}
+#menu h1{margin:4px 0 4px;font-size:clamp(26px,8vw,38px);letter-spacing:.14em;text-transform:uppercase;font-weight:800;background:linear-gradient(90deg,var(--you),var(--sun));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0;font-size:14px}
+#menu h2{margin:0 0 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.cb{display:grid;gap:16px}
+.systems{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sysb{display:grid;gap:6px;align-content:start;justify-items:start;text-align:left;padding:10px;border-radius:12px;background:rgba(13,26,48,.75);border:1px solid #2a3d63;font-weight:400}
+.sysb svg{width:100%;height:60px}.sysb b{font-size:15px;font-weight:700}.sysb span{font-size:12px;color:var(--dim);line-height:1.35}
+.sysb[aria-pressed=true]{border-color:var(--you);box-shadow:0 0 0 1px var(--you) inset,0 0 18px rgba(94,224,200,.25)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #2a3d63;border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:rgba(13,26,48,.75);padding:11px 6px;font-size:14px;color:var(--dim)}
+.seg button+button{border-left:1px solid #2a3d63}
+.seg button[aria-pressed=true]{background:var(--you);color:#04201b}
+.cc{display:grid;gap:10px}
+#go{width:100%;padding:16px;font-size:18px;border-radius:14px;letter-spacing:.04em;box-shadow:0 6px 24px rgba(94,224,200,.3)}
+#sh2{width:100%;padding:12px;font-size:14px}#sh2 small{color:var(--sun);font-size:14px;font-weight:700;margin:0 2px 0 6px}
+.cd{border:1px solid #2a3d63;border-radius:12px;background:rgba(13,26,48,.55);padding:0 14px}
+.cd summary{padding:12px 0;cursor:pointer;font-weight:600;font-size:14px}.cd summary:focus-visible{outline:2px solid var(--sun)}
+.cd ul{margin:0 0 10px;padding-left:18px;font-size:13px;color:var(--dim);line-height:1.55}
+.ctl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 10px;font-size:12px;color:var(--dim);margin:0 0 14px;align-items:center}
+.ctl kbd{font:600 12px ui-monospace,monospace;color:var(--fg);background:var(--bg);border:1px solid #2a3d63;border-radius:6px;padding:2px 7px;justify-self:start}
+.ctlh{margin:0 0 12px;font-size:13px}.touch{display:none}
+@media (pointer:coarse){.touch{display:block}}
+#result{border-radius:14px;padding:14px;text-align:center;border:1px solid}
+#result.win{border-color:var(--you);background:rgba(94,224,200,.1)}#result.lose{border-color:var(--foe);background:rgba(255,122,138,.1)}
+#rt{display:block;font-size:22px;margin-bottom:10px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats div{display:grid;gap:2px}.stats b{font-size:20px;font-variant-numeric:tabular-nums}.stats span{font-size:12px;color:var(--dim)}
+@media (max-height:520px) and (min-width:560px){
+ .card{max-width:860px;grid-template-columns:1fr 1fr;gap:12px 24px;grid-template-areas:"a b" "c b" "d b"}
+ .ca{grid-area:a}.cb{grid-area:b}.cc{grid-area:c}.cd{grid-area:d}.sysb svg{height:44px}.sysb span{display:none}.logo{display:none}
+}
+.lang2{grid-template-columns:repeat(2,1fr);max-width:240px;margin:0 auto 12px}
+@media (max-width:380px){.sysb span{font-size:11px}.ctl{grid-template-columns:auto 1fr}}
+
+@media (max-width:600px),(max-height:500px){
+ .hud{font-size:11px;line-height:1.45;padding:6px 8px;top:6px;left:8px;max-width:62vw}.x{display:none}
+ #map{top:6px;right:8px;width:108px;height:108px}#map.big{width:min(340px,92vw,60vh);height:min(340px,92vw,60vh)}
+ #z,#c{right:8px;width:108px;padding:6px 2px;font-size:11px;border-radius:8px}#z{top:120px}#c{top:154px}
+ .pad{left:8px;right:8px;bottom:10px;pointer-events:none}.pad button{pointer-events:auto;width:58px;height:58px;padding:0;border-radius:50%;font-size:12px}
+ .pad div:first-child button{width:64px;height:64px;font-size:26px}
+ .pad div:last-child{display:grid;grid-template-columns:repeat(2,64px);gap:8px}.pad div:last-child button{width:64px;height:64px}
+ [data-k=b]{order:1}[data-k=r]{order:2}[data-k=x]{order:3}[data-k=s]{order:4}[data-k=f]{order:5;border-color:var(--foe)!important;grid-column:1/-1;width:100%!important;border-radius:32px!important}[data-k=g]{order:4;border-color:var(--sun)!important}.pad.b2 [data-k=f]{grid-column:auto!important;width:64px!important;border-radius:50%!important}
+ [data-k=w]{order:6;border-color:var(--you)!important}
+ #fact{left:8px;bottom:232px;max-height:calc(100% - 430px);overflow:auto;font-size:13px}#warn{bottom:224px}
+}
+@media (max-height:500px){
+ #map{width:96px;height:96px}#z,#c{width:96px}#z{top:108px}#c{top:142px}
+ .pad div:last-child{grid-template-columns:repeat(2,52px)}.pad div:last-child button{width:52px;height:52px}
+ #fact{top:6px;bottom:auto;left:50%;transform:translateX(-50%);width:300px;max-height:calc(100% - 20px)}
+}
+@media (pointer:coarse){.keys{display:none}}
+#joy{position:relative;width:140px;height:140px;border-radius:50%;background:var(--panel);border:2px solid var(--dim);pointer-events:auto;touch-action:none;cursor:grab}
+#knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;background:var(--you);opacity:.85;pointer-events:none}
+@media (max-width:600px),(max-height:500px){#joy{width:128px;height:128px}#knob{width:54px;height:54px;margin:-27px}}
+@media (max-width:359px){#joy{width:104px;height:104px}}
+#sh{position:absolute;top:calc(min(200px,34vw) + 106px);right:max(16px,env(safe-area-inset-right,0px));padding:8px 10px;font-size:13px}
+#shop{position:absolute;inset:0;z-index:4;background:rgba(4,9,20,.92);overflow:auto;display:flex;justify-content:center;padding:16px}#shop>div{width:100%;max-width:440px;margin:auto 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #22345a;font-size:14px}.row span{min-width:0}.row button{padding:8px 10px;font-size:13px;white-space:nowrap}button:disabled{opacity:.45;cursor:default}#close{margin-top:14px}
+@media (max-width:600px),(max-height:500px){#sh{top:188px;right:8px;width:108px;padding:6px 2px;font-size:11px}}
+@media (max-height:500px){#sh{top:176px;width:96px}}
+</style>
+<div id="app">
+<div class="hud"><span data-i="Bazalar">Bazalar</span> <b id="bz">0</b> : <i id="bz2">0</i> <span class="x" id="goalx"></span><br><span id="cap" role="status" style="color:var(--sun);display:block"></span><span data-i="Biz">Biz</span> <b id="us">0</b> : <i id="them">0</i> <span data-i="Botlar">Botlar</span><br><span data-i="Qalqon">Qalqon</span> <b id="s">100</b> · <span data-i="Tanga">Tanga</span> <b id="coin">0</b><br><span data-i="Raketa">Raketa</span> <b id="wp">4</b> · <span data-i="Bomba">Bomba</span> <b id="bm" data-i="tayyor">tayyor</b><br><span data-i="Tezlik">Tezlik</span> <b id="v">0</b><br><span class="x" data-i="Eng kuchli ">Eng kuchli </span><span data-i="tortuvchi:">tortuvchi:</span> <b id="g">-</b></div>
+<div id="warn" role="status" hidden data-i="Chegara yaqin: kema orqaga itariladi">Chegara yaqin: kema orqaga itariladi</div>
+<canvas id="map" width="400" height="400" role="img" aria-label="Maydon xaritasi: sayyoralar va kemalar" data-ia="Maydon xaritasi: sayyoralar va kemalar"></canvas>
+<div id="fact" role="status" hidden><button id="fx" aria-label="Yopish" data-ia="Yopish">✕</button><b id="fn"></b><span id="ft"></span><small id="fg"></small><button id="ask" data-i="Savolga javob berish (T)">Savolga javob berish (T)</button><div id="opts"></div></div>
+<button id="sh" data-i="Angar">Angar</button>
+<div id="shop" hidden><div><h2 data-i="Angar">Angar</h2><p><span data-i="Tanga:">Tanga:</span> <b id="sc">0</b>. <span data-i="Raqib kemasi yo'q qilinsa +50, sayyora egallansa +150.">Raqib kemasi yo'q qilinsa +50, sayyora egallansa +150.</span></p><div id="items"></div><button id="close" data-i="Yopish">Yopish</button></div></div>
+<button id="z">Butun sistema</button>
+<button id="c">Yuqoridan ko'rish</button>
+<div class="pad"><div><div id="joy" aria-label="Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz" data-ia="Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz"><span id="knob"></span></div></div><div><button data-k="x">Warp</button><button data-k="s" data-i="Tormoz">Tormoz</button><button data-k="g" id="drop" hidden data-i="Tashlash">Tashlash</button><button data-k="f" data-i="O'q">O'q</button><button data-k="r" data-i="Raketa">Raketa</button><button data-k="b" data-i="Bomba">Bomba</button></div></div>
+<div id="menu"><div class="card">
+<div class="ca"><div class="seg lang2" data-for="lang" role="group" aria-label="Language"><button data-v="uz">O'zbekcha</button><button data-v="en">English</button></div><header><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="32" rx="28" ry="10" fill="none" stroke="#5ee0c8" stroke-width="2" transform="rotate(-25 32 32)"/><circle cx="32" cy="32" r="9" fill="#ffc857"/><circle cx="55" cy="22" r="4" fill="#ff7a8a"/></svg>
+<h1 id="t">Koinot Jangi</h1><p class="sub" data-i="Fizika va astronomiya asosidagi jamoaviy kosmik jang">Fizika va astronomiya asosidagi jamoaviy kosmik jang</p></header>
+<section id="result" hidden><b id="rt"></b><div class="stats"><div><b id="r1"></b><span data-i="Bazalar">Bazalar</span></div><div><b id="r2"></b><span data-i="Urilgan kemalar">Urilgan kemalar</span></div><div><b id="r3"></b><span data-i="Tanga">Tanga</span></div></div></section></div>
+<div class="cb">
+<section><h2 data-i="Tizim">Tizim</h2><div class="systems">
+<button class="sysb" data-sys="quyosh" aria-pressed="true"><svg viewBox="0 0 120 64" aria-hidden="true"><circle cx="60" cy="32" r="25" fill="none" stroke="#2a3d63"/><circle cx="60" cy="32" r="15" fill="none" stroke="#2a3d63"/><circle cx="60" cy="32" r="7" fill="#ffc857"/><circle cx="85" cy="32" r="3" fill="#3f8fe0"/><circle cx="46" cy="21" r="2.5" fill="#d9633f"/><circle cx="88" cy="52" r="4" fill="#d8b48c"/><circle cx="33" cy="42" r="2" fill="#a89f94"/></svg><b data-i="Quyosh tizimi">Quyosh tizimi</b><span data-i="8 sayyora, Pluton va yo'ldoshlar. G'alaba: 4 ta baza">8 sayyora, Pluton va yo'ldoshlar. G'alaba: 4 ta baza</span></button>
+<button class="sysb" data-sys="kvazar" aria-pressed="false"><svg viewBox="0 0 120 64" aria-hidden="true"><polygon points="60,22 50,0 70,0" fill="#9fc8ff" opacity=".28"/><polygon points="60,42 50,64 70,64" fill="#9fc8ff" opacity=".28"/><ellipse cx="60" cy="32" rx="42" ry="9" fill="none" stroke="#ff9a3a" stroke-width="3" opacity=".85"/><ellipse cx="60" cy="32" rx="28" ry="6" fill="none" stroke="#ffd9a0" stroke-width="1.5"/><circle cx="60" cy="32" r="9" fill="#000" stroke="#ffd9a0" stroke-width="1.2"/><circle cx="104" cy="46" r="4" fill="#e0c98a"/><ellipse cx="104" cy="46" rx="9" ry="2.2" fill="none" stroke="#e0c98a"/></svg><b data-i="Kvazar tizimi">Kvazar tizimi</b><span data-i="Qora tuynuk, halqador gigant, yo'ldosh-sayyora. G'alaba: 3 ta baza">Qora tuynuk, halqador gigant, yo'ldosh-sayyora. G'alaba: 3 ta baza</span></button>
+</div></section>
+<section><h2 data-i="Botlar darajasi">Botlar darajasi</h2><div class="seg" data-for="lv"><button data-v="oson" data-i="Oson">Oson</button><button data-v="orta" data-i="O'rta">O'rta</button><button data-v="qiyin" data-i="Qiyin">Qiyin</button></div></section>
+<section><h2 data-i="Joystik sezgirligi">Joystik sezgirligi</h2><div class="seg" data-for="sens"><button data-v="0.7" data-i="Past">Past</button><button data-v="1" data-i="O'rta">O'rta</button><button data-v="1.35" data-i="Yuqori">Yuqori</button></div></section>
+<select id="lv" hidden><option value="oson">Oson</option><option value="orta" selected>O'rta</option><option value="qiyin">Qiyin</option></select>
+<select id="sens" hidden><option value="0.7">Past</option><option value="1" selected>O'rta</option><option value="1.35">Yuqori</option></select>
+<select id="lang" hidden><option value="uz">O'zbekcha</option><option value="en">English</option></select>
+<select id="sys" hidden><option value="quyosh">Quyosh tizimi</option><option value="kvazar">Kvazar tizimi</option></select>
+</div>
+<div class="cc"><button id="go" data-i="Jangni boshlash">Jangni boshlash</button><button id="sh2"><span data-i="Angar">Angar</span> <small id="mcoin">0</small> <span data-i="tanga">tanga</span></button></div>
+<details class="cd"><summary data-i="Qanday o'ynaladi?">Qanday o'ynaladi?</summary>
+<ul><li data-i="Siz va 3 sherigingiz (yashil) 4 ta botga (qizil) qarshisiz.">Siz va 3 sherigingiz (yashil) 4 ta botga (qizil) qarshisiz.</li><li data-i="Sayyora halqasi ichida turib uni egallang: bayroq va baza paydo bo'ladi.">Sayyora halqasi ichida turib uni egallang: bayroq va baza paydo bo'ladi.</li><li><span data-i="G'alaba:">G'alaba:</span> <span id="goalm">4</span> <span data-i="ta baza yoki 40 ta urilgan kema.">ta baza yoki 40 ta urilgan kema.</span></li><li data-i="Raketa jonning yarmini oladi. Raqib bazasiga urilsangiz, kema ham, baza ham yo'q bo'ladi.">Raketa jonning yarmini oladi. Raqib bazasiga urilsangiz, kema ham, baza ham yo'q bo'ladi.</li><li data-i="To'rdagi chuqurlik qancha katta bo'lsa, tortishish shuncha kuchli.">To'rdagi chuqurlik qancha katta bo'lsa, tortishish shuncha kuchli.</li><li data-i="Asteroid kamaridagi bonuslar: yashil = qalqon, sariq = raketa.">Asteroid kamaridagi bonuslar: yashil = qalqon, sariq = raketa.</li></ul>
+<p class="touch ctlh" data-i="Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz. O'ngdagi tugmalar: Bomba, Raketa, Warp, Tormoz, O'q.">Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz. O'ngdagi tugmalar: Bomba, Raketa, Warp, Tormoz, O'q.</p>
+<div class="ctl keys"><kbd>A / D</kbd><span data-i="burilish">burilish</span><kbd>W / S</kbd><span data-i="gaz / tormoz">gaz / tormoz</span><kbd data-i="Probel">Probel</kbd><span data-i="o'q">o'q</span><kbd>Shift</kbd><span>warp</span><kbd>E</kbd><span data-i="raketa">raketa</span><kbd>Q</kbd><span data-i="gravitatsion bomba">gravitatsion bomba</span><kbd>G</kbd><span data-i="tashlanadigan bomba (B-2)">tashlanadigan bomba (B-2)</span><kbd>M / V</kbd><span data-i="xarita / kamera">xarita / kamera</span><kbd>T / N</kbd><span data-i="savol / ovoz">savol / ovoz</span></div>
+</details>
+</div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),V=THREE.Vector3,PHONE=matchMedia('(pointer:coarse)').matches;
+addEventListener('contextmenu',e=>e.preventDefault());
+const EN={"Fizika va astronomiya asosidagi jamoaviy kosmik jang": "Team space combat built on real physics and astronomy", "Bazalar": "Bases", "Urilgan kemalar": "Kills", "Tanga": "Coins", "Tizim": "System", "Botlar darajasi": "Bot difficulty", "Joystik sezgirligi": "Joystick sensitivity", "Quyosh tizimi": "Solar System", "8 sayyora, Pluton va yo'ldoshlar. G'alaba: 4 ta baza": "8 planets, Pluto and moons. Win: 4 bases", "Kvazar tizimi": "Quasar System", "Qora tuynuk, halqador gigant, yo'ldosh-sayyora. G'alaba: 3 ta baza": "Black hole, ringed giant, moon-planet. Win: 3 bases", "Oson": "Easy", "O'rta": "Medium", "Qiyin": "Hard", "Past": "Low", "Yuqori": "High", "Jangni boshlash": "Start battle", "Qayta o'ynash": "Play again", "Angar": "Hangar", "tanga": "coins", "Qanday o'ynaladi?": "How to play", "Siz va 3 sherigingiz (yashil) 4 ta botga (qizil) qarshisiz.": "You and 3 allies (green) face 4 bots (red).", "Sayyora halqasi ichida turib uni egallang: bayroq va baza paydo bo'ladi.": "Stay inside a planet's ring to capture it: a flag and a base appear.", "G'alaba:": "Win:", "ta baza yoki 40 ta urilgan kema.": "bases or 40 kills.", "Raketa jonning yarmini oladi. Raqib bazasiga urilsangiz, kema ham, baza ham yo'q bo'ladi.": "A missile takes half the health. Ram an enemy base and both your ship and the base are destroyed.", "To'rdagi chuqurlik qancha katta bo'lsa, tortishish shuncha kuchli.": "The deeper the dip in the grid, the stronger the gravity.", "Asteroid kamaridagi bonuslar: yashil = qalqon, sariq = raketa.": "Pickups on the field: green = shield, yellow = missile.", "Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz. O'ngdagi tugmalar: Bomba, Raketa, Warp, Tormoz, O'q.": "Joystick: sideways to turn, up for thrust, down to brake. Buttons on the right: Bomb, Missile, Warp, Brake, Fire.", "burilish": "turn", "gaz / tormoz": "thrust / brake", "o'q": "fire", "Probel": "Space", "raketa": "missile", "gravitatsion bomba": "gravity bomb", "tashlanadigan bomba (B-2)": "drop bomb (B-2)", "xarita / kamera": "map / camera", "savol / ovoz": "quiz / sound", "Biz": "Us", "Botlar": "Bots", "Qalqon": "Shield", "Raketa": "Missile", "Bomba": "Bomb", "Tezlik": "Speed", "Eng kuchli ": "Strongest ", "tortuvchi:": "pull:", "Tormoz": "Brake", "Tashlash": "Drop", "O'q": "Fire", "Chegara yaqin: kema orqaga itariladi": "Near the border: your ship will be pushed back", "Savolga javob berish (T)": "Answer the quiz (T)", "Yopish": "Close", "Tanga:": "Coins:", "Raqib kemasi yo'q qilinsa +50, sayyora egallansa +150.": "+50 for each enemy ship destroyed, +150 for each planet captured.", "Joystik: yon tomonga burilish, tepaga gaz, pastga tormoz": "Joystick: sideways to turn, up for thrust, down to brake", "Maydon xaritasi: sayyoralar va kemalar": "Field map: planets and ships", "Butun sistema": "Whole system", "Kemamga qaytish": "Back to my ship", "Yuqoridan ko'rish": "Top view", "3D ko'rish": "3D view", "tayyor": "ready", "Dushman bazasi: ": "Enemy base: ", " (uni yo'q qiling)": " (destroy it)", "Bizning baza: ": "Our base: ", "Egallanmoqda: ": "Capturing: ", "Savol: ": "Quiz: ", "O'yin to'xtatildi. Tugmani yoki 1, 2, 3 ni bosing.": "Game paused. Tap a button or press 1, 2, 3.", "✓ To'g'ri!": "✓ Correct!", "✗ Noto'g'ri": "✗ Wrong", "Mukofot: qalqon 100%, +2 raketa, bomba tayyor.": "Reward: shield 100%, +2 missiles, bomb ready.", "To'g'ri javob: ": "Correct answer: ", "Davom etish": "Continue", " egallandi": " captured", "Tortishish: ": "Gravity: ", "50 kg jism og'irligi ≈ ": "weight of a 50 kg object ≈ ", "1 yili: ": "1 year: ", "G'alaba! Jamoangiz yutdi": "Victory! Your team won", "Mag'lubiyat: botlar yutdi": "Defeat: the bots won", "SIZ": "YOU", "Sherik ": "Ally ", "+40 qalqon": "+40 shield", "+3 raketa": "+3 missiles", "Lazer": "Laser", "Yordamchi dron": "Helper drone", "oddiy (25 zarar)": "basic (25 damage)", "kuchli (35 zarar)": "strong (35 damage)", "qo'sh stvol (2 × 30)": "twin barrel (2 × 30)", "yo'q": "none", "1 ta dron": "1 drone", "2 ta dron": "2 drones", "Maksimal": "Max", "Tanlangan": "Selected", "Tanlash": "Select", "Samolyot: ": "Aircraft: ", "Standart rangi: ": "Skin: ", "Oq": "White", "Oltin": "Gold", "Binafsha": "Purple", "Moviy": "Blue", "Standart": "Standard", "muvozanatli": "balanced", "SU-57 qiruvchi": "SU-57 fighter", "tez uchadi, o'qlari tez": "fast, fast bullets", "B-2 Spirit bombardimonchi": "B-2 Spirit bomber", "ortiga kuchli bomba tashlaydi, sekinroq, qalqon +50": "drops powerful bombs behind it, slower, shield +50", "eng tez, uzluksiz lazer nuri": "fastest, continuous laser beam", "Quyosh": "Sun", "Merkuriy": "Mercury", "Venera": "Venus", "Yer": "Earth", "Yupiter": "Jupiter", "Uran": "Uranus", "Neptun": "Neptune", "Pluton": "Pluto", "Serera": "Ceres", "Oy": "Moon", "Fobos": "Phobos", "Yevropa": "Europa", "Ganimed": "Ganymede", "Kallisto": "Callisto", "Qora tuynuk": "Black hole", "Cho'g'": "Ember", "Ona": "Mother", "Hamroh": "Companion", "Halqador": "Ringed Giant", "Muzlik": "Frost", "Tong": "Dawn", "Shom": "Dusk"},FACTS_EN={"Merkuriy": ["88 Earth days", "The closest and smallest planet to the Sun."], "Venera": ["225 Earth days", "The hottest planet: its surface is about 465 °C. One rotation on its axis takes longer than its year."], "Yer": ["365 days", "About 71% of its surface is water. Sunlight reaches us in about 8 minutes."], "Mars": ["687 Earth days", "Olympus Mons, a volcano, is about 22 km tall."], "Yupiter": ["12 Earth years", "The largest planet: its mass is about 318 times Earth's. A day lasts about 10 hours."], "Saturn": ["29 Earth years", "Its average density is lower than water. The rings are mostly made of ice fragments."], "Uran": ["84 Earth years", "Its axis is tilted about 98°, so it spins on its side."], "Neptun": ["165 Earth years", "Wind speeds reach 2000 km/h."], "Pluton": ["248 Earth years", "Classified as a dwarf planet since 2006."], "Serera": ["4.6 Earth years", "The largest object in the asteroid belt, a dwarf planet."], "Cho'g'": ["very short (close to the center)", "A fictional planet. It orbits very fast because it is near the black hole: bodies closer to the center move faster (Kepler's laws)."], "Ona": ["medium", "A fictional planet. Its moon Companion is itself a planet, and Companion has 2 moons of its own: a gravity chain."], "Hamroh": ["around Mother: short", "A fictional moon-planet. A moon of a moon is possible in theory, but it is hard to keep stable for long."], "Halqador": ["long", "A fictional giant. Its rings are much wider than Saturn's. Each piece of ice and rock in the ring orbits on its own path."], "Muzlik": ["longest", "A fictional icy planet. It orbits very slowly because it is far from the center."]},QUIZ_EN={"Merkuriy": ["How many Earth days is 1 year on Mercury?", ["88", "225", "365"]], "Venera": ["Which planet is the hottest?", ["Mercury", "Venus", "Mars"]], "Yer": ["About how long does sunlight take to reach Earth?", ["8 seconds", "8 minutes", "8 hours"]], "Mars": ["What is the weight of a 50 kg object on Mars (g = 3.7 m/s²)?", ["185 N", "490 N", "50 N"]], "Yupiter": ["Which planet is the largest?", ["Saturn", "Neptune", "Jupiter"]], "Saturn": ["What are Saturn's rings mostly made of?", ["Iron", "Ice fragments", "Only gas"]], "Uran": ["By about how many degrees is Uranus's axis tilted?", ["23°", "45°", "98°"]], "Neptun": ["About how many Earth years is 1 year on Neptune?", ["12", "84", "165"]], "Pluton": ["Since 2006, what kind of object is Pluto considered?", ["Dwarf planet", "Moon", "Comet"]], "Serera": ["Where is Ceres located?", ["In the Kuiper belt", "In the asteroid belt", "Near Earth"]], "Cho'g'": ["What is the year of a planet close to the center like?", ["Shorter", "Longer", "No difference"]], "Ona": ["If the distance doubles, how does gravity change?", ["Halves", "Drops 4 times", "No change"]], "Hamroh": ["What is a moon?", ["An object orbiting another body", "A type of star", "A comet's tail"]], "Halqador": ["How do the pieces in a planetary ring move?", ["They stand still", "Each orbits on its own path", "They fly in a straight line"]], "Muzlik": ["What is the orbital speed of a planet far from the center?", ["Greater", "Smaller", "The same"]]};
+let LANG='uz';
+const tr=t=>LANG==='en'&&EN[t]!==undefined?EN[t]:t,X=(uz,en)=>LANG==='en'?en:uz;
+const goalTxt=()=>X("("+GOAL+" ta = g'alaba)","("+GOAL+" bases = win)");
+function zc(){$('z').textContent=far?tr('Kemamga qaytish'):tr('Butun sistema');$('c').textContent=chase?tr("Yuqoridan ko'rish"):tr("3D ko'rish")}
+function applyLang(){document.documentElement.lang=LANG;
+ document.querySelectorAll('[data-i]').forEach(e=>e.textContent=tr(e.dataset.i));
+ document.querySelectorAll('[data-ia]').forEach(e=>e.setAttribute('aria-label',tr(e.dataset.ia)));
+ scene.traverse(o=>{if(o.userData&&o.userData.redraw)o.userData.redraw()});
+ zc();if(GOAL)$('goalx').textContent=goalTxt()}
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,1,30000),ren=new THREE.WebGLRenderer({antialias:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,PHONE?1.5:2));$('app').prepend(ren.domElement);
+function size(){const w=$('app').clientWidth,h=$('app').clientHeight;ren.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();
+const cLight=new THREE.PointLight(0xffeecc,1.3);scene.add(new THREE.AmbientLight(0x667799,.8));scene.add(cLight);
+const mesh=(g,c,basic)=>{const m=new THREE.Mesh(g,basic?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshStandardMaterial({color:c,flatShading:true}));scene.add(m);return m};
+function label(text,color){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d'),tex=new THREE.CanvasTexture(c);
+const draw=()=>{x.clearRect(0,0,256,64);x.font='600 34px system-ui';x.textAlign='center';x.fillStyle=color;x.fillText(typeof text==='function'?text():tr(text),128,44);tex.needsUpdate=true};draw();
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,sizeAttenuation:false,depthTest:false}));s.userData.redraw=draw;s.scale.set(.14,.035,1);scene.add(s);return s}
+const sg=new THREE.BufferGeometry(),sp=[];for(let i=0;i<2000;i++){const v=new V(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(9000+Math.random()*3000);sp.push(v.x,v.y,v.z)}
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));scene.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xaabbdd,size:18})));
+const circle=(r,c)=>new THREE.Line(new THREE.BufferGeometry().setFromPoints([...Array(129)].map((_,i)=>new V(Math.cos(i/64*Math.PI)*r,0,Math.sin(i/64*Math.PI)*r))),new THREE.LineBasicMaterial({color:c,transparent:true,opacity:.6}));
+// nom, orbita radiusi, kattalik, massa (Yer=1), rang  (masofa va o'lcham siqilgan)
+let SUN=60000,CWELL=2600,GOAL=4,SPAWN={r:[265,285],ref:3},bodies=[],big=[],belts=[],planets=[],deco=[],rings=[],airs=[],spinners=[],lastOrb=0,curSys='';
+const _o=new V();
+// asteroid kamarlari (bezak)
+function belt(n,r1,r2,size,color){const m=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color,flatShading:true,emissive:color,emissiveIntensity:.15}),n),o=new THREE.Object3D(),rocks=[];m.userData={r1,r2,rocks};
+for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,d=r1+Math.random()*(r2-r1);o.position.set(Math.cos(a)*d,(Math.random()-.5)*3,Math.sin(a)*d);o.rotation.set(Math.random()*6,Math.random()*6,0);o.scale.setScalar(size*(.3+Math.random()));o.updateMatrix();m.setMatrixAt(i,o.matrix);rocks.push([o.position.x,o.position.z,o.scale.x])}scene.add(m);return m}
+// sayyora yuzalari: sfera ustidagi shovqindan chizilgan teksturalar (rasm fayllarisiz)
+const hash=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n)};
+function noise(x,y,z){const X=Math.floor(x),Y=Math.floor(y),Z=Math.floor(z),f=t=>t*t*(3-2*t),u=f(x-X),v=f(y-Y),w=f(z-Z),L=(a,b,t)=>a+(b-a)*t,h=(i,j,k)=>hash(X+i,Y+j,Z+k);
+return L(L(L(h(0,0,0),h(1,0,0),u),L(h(0,1,0),h(1,1,0),u),v),L(L(h(0,0,1),h(1,0,1),u),L(h(0,1,1),h(1,1,1),u),v),w)}
+const fbm=(x,y,z)=>noise(x,y,z)*.55+noise(x*2.1,y*2.1,z*2.1)*.27+noise(x*4.3,y*4.3,z*4.3)*.12+noise(x*9,y*9,z*9)*.06;
+const hex=h=>[h>>16&255,h>>8&255,h&255],mix=(a,b,t)=>{const A=hex(a),B=hex(b);t=Math.max(0,Math.min(1,t));return A.map((c,i)=>c+(B[i]-c)*t)};
+function ramp(stops,t){t=Math.max(0,Math.min(.999,t))*(stops.length-1);const i=Math.floor(t);return mix(stops[i],stops[i+1],t-i)}
+function texture(fn){const c=document.createElement('canvas');c.width=384;c.height=192;const g=c.getContext('2d'),img=g.createImageData(384,192);
+for(let j=0;j<192;j++){const lat=(.5-j/191)*Math.PI;for(let i=0;i<384;i++){const lon=i/384*Math.PI*2,x=Math.cos(lat)*Math.cos(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.sin(lon);
+img.data.set([...fn(x,y,z,lon),255],(j*384+i)*4)}}g.putImageData(img,0,0);return new THREE.CanvasTexture(c)}
+const bands=(stops,k,warp)=>(x,y,z)=>ramp(stops,.5+.5*Math.sin(y*k+(fbm(x*3,y*8,z*3)-.5)*warp));
+const rocky=(a,b)=>(x,y,z)=>mix(a,b,(fbm(x*5,y*5,z*5)-.3)*2.4);
+const looks=[
+ (x,y,z)=>ramp([0xd9480f,0xff8c1a,0xffc83d,0xfff2a8],(fbm(x*7,y*7,z*7)-.25)*2),
+ rocky(0x5d5750,0xbdb4a8),
+ (x,y,z)=>ramp([0xb9844a,0xe6bd7e,0xf6e2b0],(fbm(x*2,y*6,z*2)-.25)*2),
+ (x,y,z)=>{if(Math.abs(y)>.88)return [236,244,250];const h=fbm(x*2.3+5,y*2.3,z*2.3);let c=h>.52?ramp([0x3f8f45,0x6f9a45,0xa8895a],(h-.52)*6):mix(0x123a7a,0x2478c4,(h-.3)*4.5);
+  const cl=(fbm(x*4+9,y*7,z*4)-.52)*4;if(cl>0)c=c.map(v=>v+(255-v)*Math.min(.85,cl));return c},
+ (x,y,z)=>Math.abs(y)>.92?[240,232,225]:rocky(0x8f3b20,0xe0825a)(x,y,z),
+ (x,y,z,lon)=>{const dx=Math.atan2(Math.sin(lon-1.6),Math.cos(lon-1.6))/.38,dy=(y+.35)/.13;return dx*dx+dy*dy<1?[184,82,52]:bands([0x9c6b4a,0xd8b48c,0xf3e6cf,0xc08a60],19,3)(x,y,z)},
+ bands([0xc2a36b,0xe8d29a,0xf5e8c2],15,1.5),
+ bands([0x7cc6d0,0x9fe0e6],7,.8),
+ bands([0x2f4fb8,0x4a76e8,0x7a9cf0],9,2.5)];
+// ---- tizimlar ----
+const B2=n=>bodies.find(b=>b.n===n);
+function ringMesh(inn,out,tilt){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),f=inn/out;
+ for(let q=f*254;q<254;q+=1.4){const t=(q/254-f)/(1-f),h=hash(q,1,2),gap=t>.5&&t<.6;g.strokeStyle=`rgba(${225-h*60},${205-h*60},160,${gap?.05:(.3+hash(q,3,4)*.6)*(t<.08?t/.08:1)})`;g.lineWidth=1.8;g.beginPath();g.arc(256,256,q,0,7);g.stroke()}
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(out*2,out*2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,side:2,depthWrite:false}));m.rotation.x=tilt;scene.add(m);return m}
+function diskMesh(inn,out){const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),f=inn/out;
+ const gr=g.createRadialGradient(256,256,f*256,256,256,256);gr.addColorStop(0,'rgba(255,248,230,1)');gr.addColorStop(.12,'rgba(255,205,120,.95)');gr.addColorStop(.45,'rgba(255,120,40,.65)');gr.addColorStop(1,'rgba(130,25,10,0)');
+ g.fillStyle=gr;g.beginPath();g.arc(256,256,256,0,7);g.arc(256,256,f*256,0,7,true);g.fill('evenodd');g.globalCompositeOperation='source-atop';
+ for(let i=0;i<420;i++){const q=f*256+Math.random()*(256-f*256),a=Math.random()*7;g.strokeStyle=Math.random()<.5?'rgba(255,255,235,.22)':'rgba(120,30,10,.28)';g.lineWidth=.8+Math.random()*2;g.beginPath();g.arc(256,256,q,a,a+.3+Math.random()*1.4);g.stroke()}
+ const holder=new THREE.Group(),m=new THREE.Mesh(new THREE.PlaneGeometry(out*2,out*2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,side:2,depthWrite:false,blending:THREE.AdditiveBlending}));
+ m.userData.spin=.35;holder.rotation.x=-Math.PI/2+.2;holder.add(m);scene.add(holder);spinners.push(m);return holder}
+function ringHalo(size,at){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),q=g.createRadialGradient(128,128,0,128,128,128);
+ q.addColorStop(0,'rgba(0,0,0,0)');q.addColorStop(at-.05,'rgba(255,200,120,0)');q.addColorStop(at,'rgba(255,240,205,.95)');q.addColorStop(at+.08,'rgba(255,150,50,.45)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,256,256);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.set(size,size,1);scene.add(sp);return sp}
+function jets(){const g=new THREE.Group();
+ for(const [rt,rb,col,op] of [[30,3,0x6fa8ff,.14],[10,1.5,0xdfeaff,.17]])for(const k of [1,-1]){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,700,20,1,true),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:2}));m.position.y=k*350;if(k<0)m.rotation.x=Math.PI;g.add(m)}
+ scene.add(g);return g}
+const SYSTEMS={
+quyosh:{gm:60000,well:2600,goal:4,spawn:{r:[265,285],ref:3},light:[0xffeecc,1.3],
+ center:{n:'Quyosh',r:34,c:0xffc857,look:looks[0]},
+ planets:[['Merkuriy',100,4,.055,0xa89f94],['Venera',160,6,.815,0xe6b87a],['Yer',230,6.5,1,0x3f8fe0],['Mars',330,5,.107,0xd9633f],['Yupiter',650,18,318,0xd8b48c],['Saturn',950,15,95,0xe8d29a],['Uran',1250,10,14.5,0x8fd8e0],['Neptun',1540,9.5,17.1,0x4a6fe0],['Pluton',1780,3,.002,0xcdb8a0],['Serera',450,2.5,.00016,0x9a958c]].map(([n,d,r,m,c],i)=>({n,d,r,m,c,look:looks[i+1]})),
+ moons:[['Oy','Yer',18,1.8,0xc9c9cf],['Fobos','Mars',11,.9,0x8d7f73],['Io','Yupiter',30,2,0xf0d060],['Yevropa','Yupiter',42,1.8,0xd9cfc0],['Ganimed','Yupiter',55,2.8,0xa59a8c],['Kallisto','Yupiter',70,2.6,0x7d7266],['Titan','Saturn',45,2.8,0xe0a84a],['Titania','Uran',22,1.6,0xb5b8c0],['Triton','Neptun',22,1.8,0xd8c8c8]],
+ belts:[[500,410,500,1.6,0x8a8178],[600,1820,1960,3,0x7f93ad]],
+ decor(){deco.push(halo(.3,'rgba(255,170,50,.85)',170));
+  const air=halo(.7,'rgba(80,170,255,.55)',18.6);deco.push(air);airs.push({mesh:air,body:B2('Yer')});
+  const ring=ringMesh(18,29,-1.1);deco.push(ring);rings.push({mesh:ring,body:B2('Saturn')})}},
+kvazar:{gm:90000,well:7000,goal:3,spawn:{r:[330,360],ref:2},light:[0xffd2a0,1.7],
+ center:{n:'Qora tuynuk',r:24,c:0xff9a3a},
+ planets:[
+  {n:"Cho'g'",d:200,r:5,m:.4,c:0xd9532b,look:(x,y,z)=>ramp([0x2a0c08,0xb02a10,0xff7a2a,0xffd070],(fbm(x*6,y*6,z*6)-.25)*2.2)},
+  {n:'Ona',d:430,r:10,m:30,c:0x3f9f8f,look:(x,y,z)=>{const h=fbm(x*2.6+3,y*2.6,z*2.6);return h>.5?ramp([0x2f7f5f,0x7fb070,0xc8d89a],(h-.5)*5):mix(0x0e4a6a,0x2c9fb8,(h-.3)*4)}},
+  {n:'Hamroh',par:'Ona',d:125,r:6,m:.8,c:0x6f8fd9,w:.07,look:rocky(0x3b4f7a,0x9fb7e8)},
+  {n:'Halqador',d:820,r:14,m:150,c:0xe0c98a,look:bands([0xb89a68,0xe8cf98,0xf6ebc8],14,1.6)},
+  {n:'Muzlik',d:1250,r:8,m:6,c:0xa8d8f0,look:rocky(0x9cc8e8,0xf0fbff)}],
+ moons:[['Tong','Hamroh',27,1.5,0xcfcfd8],['Shom','Hamroh',40,1.8,0x8a8f9c]],
+ belts:[[450,600,690,1.8,0x8b8178]],
+ decor(){deco.push(halo(.1,'rgba(255,170,90,.5)',340));deco.push(ringHalo(130,.47));deco.push(diskMesh(34,130));deco.push(jets());
+  const g=B2('Halqador'),ring=ringMesh(g.r*1.5,g.r*5.4,-1.35);deco.push(ring);rings.push({mesh:ring,body:g});
+  const on=B2('Ona'),air=halo(.7,'rgba(120,255,200,.45)',on.r*2.9);deco.push(air);airs.push({mesh:air,body:on})}}};
+function disposeObj(o){scene.remove(o);o.traverse(x=>{if(x.geometry)x.geometry.dispose();if(x.material){if(x.material.map)x.material.map.dispose();x.material.dispose()}})}
+function buildSystem(id){const S=SYSTEMS[id];if(!S)return;
+ planets.forEach(removeBase);
+ for(const b of bodies)for(const o of [b.m,b.l,b.zone,b.cz,b.orb])if(o)disposeObj(o);
+ belts.forEach(disposeObj);deco.forEach(disposeObj);
+ bodies=[];belts=[];deco=[];rings=[];airs=[];spinners=[];lastOrb=0;
+ SUN=S.gm;CWELL=S.well;GOAL=S.goal;SPAWN=S.spawn;cLight.color.setHex(S.light[0]);cLight.intensity=S.light[1];
+ const C=S.center;
+ bodies.push({n:C.n,d:0,r:C.r,c:C.c,look:C.look,gm:SUN,p:new V(),v:new V(),a:0,w:0,m:mesh(new THREE.IcosahedronGeometry(C.r,3),0x000000,true),l:label(C.n,'#e8f0ff')});
+ S.planets.forEach((q,i)=>bodies.push({n:q.n,d:q.d,r:q.r,c:q.c,look:q.look,gm:600*Math.pow(q.m,.3),p:new V(),v:new V(),par:q.par&&B2(q.par),a:(i+1)*2.4,w:q.w||Math.sqrt(SUN/q.d)/q.d*.25,m:mesh(new THREE.IcosahedronGeometry(q.r,3),q.c),l:label(q.n,'#e8f0ff')}));
+ S.moons.forEach(([n,par,d,r,c],i)=>bodies.push({n,par:B2(par),d,r,c,moon:true,gm:60,p:new V(),v:new V(),a:i*1.7,w:.25*Math.sqrt(30/d),m:mesh(new THREE.IcosahedronGeometry(r,3),c),l:label(n,'#9fb0cf')}));
+ big=bodies.filter(b=>!b.moon);planets=big.slice(1);
+ belts=S.belts.map(a=>belt(...a));
+ bodies.forEach((b,i)=>{b.m.geometry.dispose();b.m.geometry=new THREE.SphereGeometry(b.r,i?40:48,28);
+  if(!i){b.m.material=b.look?new THREE.MeshBasicMaterial({map:texture(b.look)}):new THREE.MeshBasicMaterial({color:0x000000});return}
+  const map=texture(b.look||rocky(mix(b.c,0,.45).reduce((v,c)=>v*256+Math.round(c),0),b.c));
+  b.m.material=new THREE.MeshStandardMaterial({map,color:0xbbbbbb,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.06,roughness:1})});
+ planets.forEach((b,i)=>{b.owner=null;b.base=null;b.prog=0;b.by=0;b.slot=i*1.9;
+  b.orb=circle(b.d,0x2a3d63);scene.add(b.orb);b.zone=circle(b.r+Math.sqrt(b.gm)*1.2,0xffc857);scene.add(b.zone);
+  b.cz=circle(zoneR(b),0xffffff);b.cz.material.opacity=.18;scene.add(b.cz)});
+ S.decor();curSys=id;
+ const gx=$('goalx');if(gx)gx.textContent=goalTxt();const gm=$('goalm');if(gm)gm.textContent=GOAL}
+// Quyosh nuri va Yer atmosferasi
+function halo(r,inner,size){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),q=g.createRadialGradient(128,128,128*r,128,128,128);q.addColorStop(0,inner);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,256,256);
+const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.set(size,size,1);scene.add(sp);return sp}
+const gg=new THREE.PlaneGeometry(4200,4200,PHONE?190:280,PHONE?190:280);gg.rotateX(-Math.PI/2);
+gg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(gg.attributes.position.count*3),3));
+scene.add(new THREE.Mesh(gg,new THREE.MeshBasicMaterial({vertexColors:true,wireframe:true,transparent:true,opacity:.45})));
+function warp(){const a=gg.attributes.position;for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);let y=-6;for(const b of big){const dx=x-b.p.x,dz=z-b.p.z;y-=(b.d?b.gm*.2:CWELL)/(Math.sqrt(dx*dx+dz*dz)+(b.d?b.r*1.5:50))}for(const w of bombs)if(w.open)y-=420/(Math.hypot(x-w.p.x,z-w.p.z)+14);a.setY(i,y);let h=0;for(let j=1;j<big.length;j++){const b=big[j],q=1-Math.hypot(x-b.p.x,z-b.p.z)/(b.r*5);if(q>h)h=q}
+ const c=gg.attributes.color;c.setXYZ(i,.2+.8*h,.33+.42*h,.68-.4*h)}a.needsUpdate=true;gg.attributes.color.needsUpdate=true}
+function orbit(t){const dtv=t-lastOrb;lastOrb=t;for(const b of bodies){_o.copy(b.p);const a=b.a+b.w*t;b.p.set(Math.cos(a)*b.d,0,Math.sin(a)*b.d);if(b.par)b.p.add(b.par.p);if(dtv>0&&dtv<.2)b.v.copy(b.p).sub(_o).divideScalar(dtv);b.m.position.copy(b.p);b.m.rotation.y=t*(b.d?.4:.04);b.l.position.set(b.p.x,b.r+3,b.p.z);if(b.zone)b.zone.position.copy(b.p);if(b.orb&&b.par)b.orb.position.copy(b.par.p)}
+belts.forEach((q,i)=>q.rotation.y=-t*(i?.003:.01));for(const q of rings)q.mesh.position.copy(q.body.p);for(const q of airs)q.mesh.position.copy(q.body.p);for(const m of spinners)m.rotation.z=-t*m.userData.spin}
+const _d=new V();
+let missiles=[],bombs=[];
+function move(o,dt){for(const w of bombs){if(!w.open)continue;const d=w.p.distanceTo(o.p);if(d<90)o.v.addScaledVector(_d.subVectors(w.p,o.p).normalize(),55*(1-d/90)*dt)}
+let best=0;for(const b of bodies){_d.subVectors(b.p,o.p);const r=Math.max(_d.length(),b.r),g=b.gm/(r*r);o.v.addScaledVector(_d,g/r*dt);if(g>best){best=g;o.near=b.n}}o.p.addScaledVector(o.v,dt)}
+const dir=a=>new V(Math.sin(a),0,Math.cos(a));
+const hitBody=p=>bodies.find(b=>p.distanceTo(b.p)<b.r+.8);
+let ships=[],shots=[],keys={},on=false,T=0,score=[0,0],far=false,chase=true;
+// kema modeli: burni +z tomonda
+function shipModel(color){const g=new THREE.Group();
+const mat=(c,glow)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:glow,metalness:.3,roughness:.5,flatShading:true,side:2});
+const hull=mat(0xaab4c8,.25),paint=mat(color,.5),dark=mat(0x39445c,.3),glass=mat(0x66ccff,.7);
+const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+const tube=(r1,r2,h,n)=>new THREE.CylinderGeometry(r1,r2,h,n).rotateX(Math.PI/2);
+add(tube(.45,.65,2.4,10),hull,0,0,-.1);add(tube(0,.45,1.5,10),paint,0,0,1.85);
+add(new THREE.SphereGeometry(.34,10,8),glass,0,.42,.5).scale.set(1,.8,1.8);
+const flames=[];
+for(const k of [-1,1]){
+ const w=new THREE.Shape();w.moveTo(0,.7);w.lineTo(k*1.9,-.9);w.lineTo(k*1.9,-1.35);w.lineTo(0,-1);
+ add(new THREE.ShapeGeometry(w).rotateX(Math.PI/2),paint,k*.45,0,0);
+ add(tube(.09,.09,1.5,6),dark,k*2.3,0,-.7);
+ add(tube(.3,.36,1.1,8),dark,k*.62,0,-1.1);
+ const f=add(new THREE.ConeGeometry(.26,1.6,8).rotateX(-Math.PI/2).translate(0,0,-.8),new THREE.MeshBasicMaterial({color:0xffa53a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),k*.62,0,-1.65);flames.push(f)}
+const fin=new THREE.Shape();fin.moveTo(0,0);fin.lineTo(-.7,.95);fin.lineTo(-1.05,.95);fin.lineTo(-.9,0);
+add(new THREE.ShapeGeometry(fin).rotateY(-Math.PI/2),paint,0,.45,-.35);
+g.userData.flames=flames;scene.add(g);return g}
+function makeShip(team,i){const me=!team&&!i;
+const s={team,i,me,p:new V(),v:new V(),m:shipModel(me?0xffffff:team?0xff4a62:0x2fd8b8),l:label(()=>me?tr('SIZ'):team?'Bot '+(i+1):tr('Sherik ')+i,me?'#ffffff':team?'#ff7a8a':'#5ee0c8')};respawn(s);return s}
+// har jamoa Yer yoki Mars orbitasi yaqinida, Quyosh atrofida aylana tezlikda paydo bo'ladi
+function respawn(s){const r=SPAWN.r[s.team],e=bodies[SPAWN.ref],a=e.a+e.w*T+(s.team?.95:.35)+s.i*.04,v=Math.sqrt(SUN/r);
+s.p.set(Math.cos(a)*r,0,Math.sin(a)*r);s.v.set(-Math.sin(a)*v,0,Math.cos(a)*v);s.a=Math.atan2(s.v.x,s.v.z);s.hp=100;s.cool=1+Math.random();s.max=s.me?maxHp():100;s.hp=s.max;s.safe=3;s.rock=0;s.ammo=4;s.reload=0;s.bombCd=0;s.rcd=s.me?0:6+Math.random()*6;s.mcd=0;s.dead=0}
+// ---- sayyoralarni egallash ----
+const CAPTURE=7,TC=[0x2fd8b8,0xff4a62];
+const zoneR=b=>b.r+35;
+// faktlar: [erkin tushish tezlanishi m/s², 1 yili, qiziqarli fakt]
+const FACTS={Merkuriy:[3.7,'88 Yer kuni','Quyoshga eng yaqin va eng kichik sayyora.'],
+Venera:[8.9,'225 Yer kuni',"Eng issiq sayyora: yuzasi taxminan 465 °C. O'z o'qi atrofida bir aylanishi yilidan uzunroq."],
+Yer:[9.8,'365 kun',"Yuzasining taxminan 71% i suv. Quyosh nuri bizga taxminan 8 daqiqada yetib keladi."],
+Mars:[3.7,'687 Yer kuni',"Olimp tog'i (vulqon) balandligi taxminan 22 km."],
+Yupiter:[24.8,'12 Yer yili',"Eng katta sayyora: massasi Yernikidan taxminan 318 marta ko'p. Sutkasi taxminan 10 soat."],
+Saturn:[10.4,'29 Yer yili',"O'rtacha zichligi suvnikidan kam. Halqalari asosan muz parchalaridan iborat."],
+Uran:[8.7,'84 Yer yili',"O'qi taxminan 98° og'gan, go'yo yonboshlab aylanadi."],
+Neptun:[11.2,'165 Yer yili',"Shamol tezligi soatiga 2000 km ga yetadi."],
+Pluton:[0.62,'248 Yer yili',"2006-yildan mitti sayyora hisoblanadi."],
+Serera:[0.28,'4,6 Yer yili',"Asteroid kamaridagi eng katta jism, mitti sayyora."]};
+Object.assign(FACTS,{"Cho'g'":[14.2,'juda qisqa (markazga yaqin)',"Xayoliy sayyora. Qora tuynukka yaqin bo'lgani uchun juda tez aylanadi: markazga yaqin jism tezroq harakatlanadi (Kepler qonuni)."],
+Ona:[11.5,"o'rtacha","Xayoliy sayyora. Uning yo'ldoshi Hamroh o'zi ham sayyora, Hamrohning esa 2 ta yo'ldoshi bor: tortishish zanjiri."],
+Hamroh:[4.9,"Ona atrofida: qisqa","Xayoliy sayyora-yo'ldosh. Yo'ldoshning yo'ldoshi nazariy jihatdan mumkin, lekin uzoq muddat barqaror bo'lishi qiyin."],
+Halqador:[15.6,'uzun',"Xayoliy gigant. Halqasi Saturnnikidan ancha kengroq. Halqadagi har bir muz va tosh bo'lagi o'z orbitasida aylanadi."],
+Muzlik:[3.1,'eng uzun',"Xayoliy muzli sayyora. Markazdan uzoq bo'lgani uchun juda sekin aylanadi."]});
+let factTimer=0,paused=false,quizName='',asked=new Set();
+// savollar: [savol, [variantlar], to'g'ri javob raqami]
+const QUIZ={Merkuriy:["Merkuriyning 1 yili necha Yer kuni?",["88","225","365"],0],
+Venera:["Eng issiq sayyora qaysi?",["Merkuriy","Venera","Mars"],1],
+Yer:["Quyosh nuri Yerga taxminan qancha vaqtda yetib keladi?",["8 soniya","8 daqiqa","8 soat"],1],
+Mars:["50 kg jismning Marsdagi og'irligi (g = 3,7 m/s²) qancha?",["185 N","490 N","50 N"],0],
+Yupiter:["Eng katta sayyora qaysi?",["Saturn","Neptun","Yupiter"],2],
+Saturn:["Saturn halqalari asosan nimadan iborat?",["Temir","Muz parchalari","Faqat gaz"],1],
+Uran:["Uranning o'qi taxminan necha gradusga og'gan?",["23°","45°","98°"],2],
+Neptun:["Neptunning 1 yili taxminan necha Yer yili?",["12","84","165"],2],
+Pluton:["Pluton 2006-yildan qanday jism hisoblanadi?",["Mitti sayyora","Yo'ldosh","Kometa"],0],
+Serera:["Serera qayerda joylashgan?",["Koyper kamarida","Asteroid kamarida","Yer yaqinida"],1]};
+Object.assign(QUIZ,{"Cho'g'":["Markazga yaqin sayyoraning yili qanday bo'ladi?",["Qisqaroq","Uzunroq","Farqi yo'q"],0],
+Ona:["Masofa 2 marta ortsa, tortishish kuchi qanday o'zgaradi?",["2 marta kamayadi","4 marta kamayadi","O'zgarmaydi"],1],
+Hamroh:["Yo'ldosh nima?",["Boshqa jism atrofida aylanuvchi jism","Yulduzning bir turi","Kometa dumi"],0],
+Halqador:["Sayyora halqasidagi bo'laklar qanday harakatlanadi?",["Qotib turadi","Har biri o'z orbitasida aylanadi","To'g'ri chiziqda uchadi"],1],
+Muzlik:["Markazdan uzoq sayyoraning orbital tezligi qanday?",["Kattaroq","Kichikroq","Bir xil"],1]});
+function closeFact(){$('fact').hidden=true;factTimer=0;paused=false;keys={}}
+function ask(){const q=QUIZ[quizName],qe=LANG==='en'&&QUIZ_EN[quizName];paused=true;keys={};asked.add(quizName);factTimer=0;$('ask').hidden=true;
+$('fn').textContent=tr('Savol: ')+tr(quizName);$('ft').textContent=qe?qe[0]:q[0];$('fg').textContent=tr("O'yin to'xtatildi. Tugmani yoki 1, 2, 3 ni bosing.");
+$('opts').replaceChildren(...(qe?qe[1]:q[1]).map((text,i)=>{const b=document.createElement('button');b.textContent=(i+1)+') '+text;b.onclick=()=>answer(i);return b}))}
+function answer(i){const q=QUIZ[quizName],qe=LANG==='en'&&QUIZ_EN[quizName],ok=i===q[2],me=ships[0];
+if(ok){me.hp=me.max;me.ammo=Math.min(6,me.ammo+2);me.bombCd=0}
+$('fn').textContent=ok?tr("✓ To'g'ri!"):tr("✗ Noto'g'ri");$('ft').textContent=ok?tr("Mukofot: qalqon 100%, +2 raketa, bomba tayyor."):tr("To'g'ri javob: ")+(qe?qe[1]:q[1])[q[2]];$('fg').textContent='';
+const b=document.createElement('button');b.textContent=tr('Davom etish');b.onclick=closeFact;$('opts').replaceChildren(b);b.focus()}
+function showFact(n){const f=FACTS[n],e=LANG==='en'&&FACTS_EN[n];$('fn').textContent='🚩 '+tr(n)+tr(' egallandi');$('ft').textContent=e?e[1]:f[2];
+$('fg').textContent=tr('Tortishish: ')+f[0]+' m/s² · '+tr("50 kg jism og'irligi ≈ ")+Math.round(50*f[0])+' N · '+tr('1 yili: ')+(e?e[0]:f[1]);$('opts').replaceChildren();$('ask').hidden=asked.has(n);quizName=n;$('fact').hidden=false;factTimer=14}
+function makeBase(b,team){const color=TC[team],g=new THREE.Group(),flag=new THREE.Group();
+const mat=c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.45,flatShading:true,side:2});
+const add=(to,geo,c,x,y,z)=>{const o=new THREE.Mesh(geo,mat(c));o.position.set(x,y,z);to.add(o);return o};
+add(g,new THREE.OctahedronGeometry(2),0xaab4c8,0,0,0);add(g,new THREE.TorusGeometry(3.4,.45,8,24).rotateX(Math.PI/2),color,0,0,0);
+add(g,new THREE.CylinderGeometry(.3,.3,5,6),color,0,0,0);
+add(flag,new THREE.CylinderGeometry(.2,.2,9,6),0xdfe6f5,0,4.5,0);add(flag,new THREE.PlaneGeometry(6,3.6),color,3.1,7.2,0);
+const bar=new THREE.Sprite(new THREE.SpriteMaterial({color,depthTest:false,sizeAttenuation:false}));
+scene.add(g,flag,bar);b.base={team,hp:300,cd:2,p:new V(),g,flag,bar};b.owner=team;b.prog=0;placeBase(b);sound(b.base.p,false);if(!team)earn(150);if(!team&&!paused)showFact(b.n)}
+function removeBase(b){if(b.base)scene.remove(b.base.g,b.base.flag,b.base.bar);b.base=null;b.owner=null;b.prog=0}
+function placeBase(b){const e=b.base;e.p.set(Math.cos(b.slot),0,Math.sin(b.slot)).multiplyScalar(b.r+9).add(b.p)}
+function hitBase(b,dmg){const e=b.base;e.hp-=dmg;if(e.hp<=0){explode(e.p);explode(e.p);sound(e.p,true);removeBase(b)}}
+const held=t=>planets.filter(b=>b.owner===t).length;
+function finish(winner){on=false;const won=!winner,R=$('result');R.hidden=false;R.className=won?'win':'lose';$('rt').dataset.i=won?"G'alaba! Jamoangiz yutdi":"Mag'lubiyat: botlar yutdi";
+$('r1').textContent=held(0)+' : '+held(1);$('r2').textContent=score[0]+' : '+score[1];$('r3').textContent=gear.coins;$('go').dataset.i="Qayta o'ynash";$('menu').hidden=false;$('menu').scrollTop=0;syncMenu();applyLang()}
+function territory(dt){for(const b of planets){
+ if(b.base){placeBase(b);const e=b.base;e.cd-=dt;
+  if(e.cd<=0){const t=ships.find(o=>o.team!==e.team&&!o.dead&&o.safe<=0&&o.p.distanceTo(e.p)<60);
+   if(t){const d=t.p.clone().sub(e.p).normalize(),m=bolt(TC[e.team]);shots.push({team:e.team,p:e.p.clone().addScaledVector(d,5),v:d.multiplyScalar(45),life:1.6,m});sound(e.p,false);e.cd=1.6}}
+  continue}
+ const n=[0,0];for(const o of ships)if(!o.dead&&o.p.distanceTo(b.p)<zoneR(b))n[o.team]++;
+ if(n[0]&&n[1])continue; // ikkala jamoa bor: egallash to'xtaydi
+ const t=n[0]?0:n[1]?1:-1;
+ if(t<0){b.prog=Math.max(0,b.prog-dt);continue}
+ if(b.by!==t){b.by=t;b.prog=0}
+ b.prog+=dt*(1+(n[t]-1)*.4);
+ if(b.prog>=CAPTURE){makeBase(b,t);if(held(t)>=GOAL){finish(t);return}}}}
+// bot uchun maqsad: o'ziniki bo'lmagan eng yaqin sayyora (har xil kemalar har xil sayyoraga)
+function goal(s){const list=planets.filter(b=>b.owner!==s.team).sort((a,b)=>s.p.distanceTo(a.p)-s.p.distanceTo(b.p));return list[Math.min(s.i>>1,list.length-1)]}
+let bonuses=[];
+const BONUS={hp:['#3dff8a','+40 qalqon'],ammo:['#ffd23d','+3 raketa']};
+function placeBonus(q){const a=Math.random()*Math.PI*2,d=420+Math.random()*70;q.p.set(Math.cos(a)*d,0,Math.sin(a)*d);q.wait=0}
+function makeBonus(type){const color=BONUS[type][0],g=new THREE.Group(),mat=new THREE.MeshBasicMaterial({color});
+g.add(new THREE.Mesh(type==='hp'?new THREE.BoxGeometry(3.6,1,1.1):new THREE.ConeGeometry(1.1,3.6,8).rotateX(Math.PI/2),mat));
+if(type==='hp')g.add(new THREE.Mesh(new THREE.BoxGeometry(1.1,1,3.6),mat));
+g.add(new THREE.Mesh(new THREE.TorusGeometry(3,.22,8,32).rotateX(Math.PI/2),mat));
+const l=label(BONUS[type][1],color);scene.add(g);const q={type,p:new V(),g,l,wait:0};placeBonus(q);return q}
+for(let i=0;i<16;i++)bonuses.push(makeBonus(i%2?'ammo':'hp'));
+// bonusni faqat kerak bo'lgan kema oladi; 15 soniyadan keyin boshqa joyda paydo bo'ladi
+function pickups(dt){for(const q of bonuses){if(q.wait>0){q.wait-=dt;if(q.wait<=0)placeBonus(q);continue}
+ const s=ships.find(s=>!s.dead&&s.p.distanceTo(q.p)<5&&(q.type==='hp'?s.hp<s.max:s.ammo<6));if(!s)continue;
+ if(q.type==='hp')s.hp=Math.min(s.max,s.hp+40);else s.ammo=Math.min(6,s.ammo+3);
+ for(let i=0;i<14;i++)puff(q.p,BONUS[q.type][0],1.4,.5,12,0);sound(q.p,false);q.wait=15}}
+// ---- angar: jihozlar ----
+const SHOP={shield:{name:'Qalqon',info:['100','150','200'],cost:[200,400]},
+laser:{name:'Lazer',info:['oddiy (25 zarar)','kuchli (35 zarar)','qo\'sh stvol (2 × 30)'],cost:[250,500]},
+drone:{name:'Yordamchi dron',info:["yo'q",'1 ta dron','2 ta dron'],cost:[300,500]}};
+const SKINS=[['Oq',0xffffff,0],['Oltin',0xffc23d,150],['Binafsha',0xa66bff,150],['Moviy',0x3d8bff,150]];
+let gear={hull:0,hulls:[0],coins:0,shield:0,laser:0,drone:0,skin:0,own:[0]},drones=[],shopWasPaused=false;
+try{Object.assign(gear,JSON.parse(localStorage.getItem('kj-gear'))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('kj-gear',JSON.stringify(gear))}catch(e){}};
+function earn(n){gear.coins+=n;save();$('coin').textContent=gear.coins}
+function applyGear(){const me=ships[0];if(!me)return;const max=maxHp();me.hp+=max-me.max;me.max=max;
+ const look=gear.hull+':'+gear.skin;if(me.skin!==look){scene.remove(me.m);me.m=gear.hull?jetModel(gear.hull):shipModel(SKINS[gear.skin][1]);me.m.visible=!me.dead;me.skin=look}
+ document.querySelector('.pad').classList.toggle('b2',gear.hull===2);$('drop').hidden=gear.hull!==2
+ while(drones.length<gear.drone){const g=new THREE.Group();g.add(new THREE.Mesh(new THREE.OctahedronGeometry(.8),new THREE.MeshBasicMaterial({color:0x9ffcff})));
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(1.2,.12,6,20).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0x2fd8b8})));scene.add(g);drones.push({g,p:new V(),cd:1})}
+ $('coin').textContent=gear.coins}
+function droneStep(dt){const me=ships[0];drones.forEach((d,i)=>{d.p.set(Math.cos(T*2+i*Math.PI)*6,0,Math.sin(T*2+i*Math.PI)*6).add(me.p);d.cd-=dt;
+ if(me.dead||d.cd>0)return;const t=nearestFoe(me,55);if(!t||t.safe>0)return;
+ const v=t.p.clone().sub(d.p).normalize().multiplyScalar(45).add(t.v);shots.push({team:0,p:d.p.clone(),v,life:1.5,dmg:10,m:bolt(0x9ffcff)});sound(d.p,false);d.cd=1.2})}
+function playerFire(me){if(gear.hull===3)return beam(me);const dmg=[25,35,30][gear.laser],side=new V(Math.cos(me.a),0,-Math.sin(me.a));
+ for(const k of gear.laser===2?[-1.3,1.3]:[0]){fire(me);const q=shots[shots.length-1];q.p.addScaledVector(side,k);q.dmg=dmg}}
+function drawShop(){$('sc').textContent=gear.coins;const rows=[];
+ const row=(text,label,off,act)=>{const d=document.createElement('div');d.className='row';const t=document.createElement('span'),b=document.createElement('button');t.textContent=text;b.textContent=label;b.disabled=off;b.onclick=()=>{act();save();applyGear();drawShop()};d.append(t,b);rows.push(d)};
+ for(const [key,it] of Object.entries(SHOP)){const l=gear[key],c=it.cost[l];row(tr(it.name)+': '+tr(it.info[l])+(c?' → '+tr(it.info[l+1]):''),c?c+' '+tr('tanga'):tr('Maksimal'),!c||gear.coins<c,()=>{gear.coins-=c;gear[key]++})}
+ HULLS.forEach((h,i)=>{const own=gear.hulls.includes(i);row(tr('Samolyot: ')+tr(h.name)+' ('+tr(h.note)+')',gear.hull===i?tr('Tanlangan'):own?tr('Tanlash'):h.cost+' '+tr('tanga'),gear.hull===i||(!own&&gear.coins<h.cost),()=>{if(!own){gear.coins-=h.cost;gear.hulls.push(i)}gear.hull=i})});
+ SKINS.forEach(([n,,c],i)=>{const own=gear.own.includes(i);row(tr('Standart rangi: ')+tr(n),gear.skin===i?tr('Tanlangan'):own?tr('Tanlash'):c+' '+tr('tanga'),gear.skin===i||(!own&&gear.coins<c),()=>{if(!own){gear.coins-=c;gear.own.push(i)}gear.skin=i})});
+ $('items').replaceChildren(...rows)}
+function openShop(){if(!$('shop').hidden)return;shopWasPaused=paused;paused=true;keys={};drawShop();$('shop').hidden=false}
+function closeShop(){syncMenu();$('shop').hidden=true;paused=shopWasPaused;keys={}}
+// ---- samolyot turlari ----
+const HULLS=[{name:'Standart',note:'muvozanatli',cost:0,speed:30,thrust:18,turn:2.8,bullet:38,hp:0},
+{name:'SU-57 qiruvchi',note:"tez uchadi, o'qlari tez",cost:400,speed:42,thrust:28,turn:3.4,bullet:65,hp:0},
+{name:'B-2 Spirit bombardimonchi',note:'ortiga kuchli bomba tashlaydi, sekinroq, qalqon +50',cost:600,speed:26,thrust:15,turn:2.3,bullet:38,hp:50},
+{name:'SR-71 Blackbird',note:'eng tez, uzluksiz lazer nuri',cost:800,speed:55,thrust:36,turn:2.5,bullet:90,hp:0}];
+const myHull=()=>HULLS[gear.hull]||HULLS[0];
+const maxHp=()=>100+50*gear.shield+myHull().hp;
+function jetModel(type){const g=new THREE.Group(),flames=[];
+const mat=(c,glow)=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:glow,metalness:.35,roughness:.55,flatShading:true,side:2});
+const add=(geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o};
+// yassi shakl: [x, z] nuqtalari, z musbat = burun tomoni
+const plate=(pts,m,y)=>{const sh=new THREE.Shape();pts.forEach(([x,z],i)=>i?sh.lineTo(x,z):sh.moveTo(x,z));return add(new THREE.ShapeGeometry(sh).rotateX(Math.PI/2),m,0,y,0)};
+const both=(pts,m,y)=>{plate(pts,m,y);plate(pts.map(([x,z])=>[-x,z]),m,y)};
+const tube=(r1,r2,h,n)=>new THREE.CylinderGeometry(r1,r2,h,n).rotateX(Math.PI/2);
+const flame=(x,y,z,color,w)=>flames.push(add(new THREE.ConeGeometry(w,1.8,8).rotateX(-Math.PI/2).translate(0,0,-.9),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}),x,y,z));
+if(type===1){const light=mat(0x9fb0c2,.3),dark=mat(0x3a4758,.3),camo=mat(0x5d6d82,.35),glass=mat(0x7a5a20,.6);
+ add(tube(0,.42,1.9,6),light,0,0,2.4);add(tube(.42,.6,2.6,6),dark,0,0,.2);
+ add(new THREE.SphereGeometry(.3,10,8),glass,0,.4,1.15).scale.set(1,.8,2);
+ both([[.3,2.1],[1,.9],[2.9,-.9],[2.9,-1.4],[1,-1.5],[.3,-1.5]],light,0);
+ both([[.8,.2],[1.2,.2],[1.5,-.2],[2.2,-.5],[1.8,-.8],[2.4,-1.2],[1,-1.3]],camo,.03);
+ both([[.8,-1.4],[1.9,-2.4],[1.9,-2.8],[.8,-2.5]],light,-.02);
+ for(const k of [-1,1]){add(tube(.36,.42,2.4,10),dark,k*.62,.05,-1.1);
+  const fin=new THREE.Shape();fin.moveTo(0,0);fin.lineTo(-.8,1.1);fin.lineTo(-1.2,1.1);fin.lineTo(-1.1,0);
+  const f=add(new THREE.ShapeGeometry(fin).rotateY(-Math.PI/2),light,k*.9,.2,-1);f.rotation.z=-k*.45;flame(k*.62,.05,-2.3,0xff9a3a,.28)}}
+else if(type===3){const skin=mat(0x1c1e25,.35),edge=mat(0x4a4f5e,.35),dark=mat(0x0c0d11,.2),red=mat(0xd9482f,.8),glass=mat(0x8fb8d8,.5);
+ // uzun ingichka tana, yon qirralar va ikkita katta dvigatel
+ add(tube(0,.2,1.4,8),edge,0,0,4);add(tube(.2,.45,2.2,10),skin,0,0,2.2);add(tube(.45,.35,3.6,10),skin,0,0,-.7);
+ both([[.12,3.6],[.75,1.4],[.5,0],[.2,0]],skin,0);
+ both([[.3,.4],[2.5,-1.5],[2.5,-1.95],[.3,-2.1]],skin,-.02);
+ both([[.35,.1],[.42,.1],[1,-1.5],[.92,-1.55]],red,.06);
+ add(new THREE.SphereGeometry(.24,10,8),glass,0,.36,2).scale.set(1,.7,2);
+ for(const k of [-1,1]){add(tube(.36,.4,2.4,12),skin,k*1.5,0,-1.05);add(tube(0,.34,.9,12),dark,k*1.5,0,.6);
+  const fin=new THREE.Shape();fin.moveTo(0,0);fin.lineTo(-.55,.85);fin.lineTo(-.9,.85);fin.lineTo(-.85,0);
+  const f=add(new THREE.ShapeGeometry(fin).rotateY(-Math.PI/2),edge,k*1.5,.35,-1.4);f.rotation.z=k*.25;
+  flame(k*1.5,0,-2.25,0xc86bff,.34)}}
+else{const skin=mat(0x3b3f47,.35),line=mat(0x6b7280,.35),dark=mat(0x15171c,.2),glass=mat(0x8fb8d8,.5);
+ // uchar qanot: o'tkir burun va arrasimon orqa chet
+ const wing=[[0,2.2],[4.6,-1.1],[4.2,-1.55],[2.7,-.7],[1.8,-1.6],[.9,-.95],[0,-1.8]];
+ plate([...wing,...wing.slice(1,-1).reverse().map(([x,z])=>[-x,z])],skin,0);
+ both([[.2,1.8],[4.1,-1],[3.9,-1.05],[.2,1.65]],line,.04);
+ add(new THREE.SphereGeometry(.75,14,10),skin,0,0,.2).scale.set(1,.45,2.1);
+ add(new THREE.SphereGeometry(.3,10,8),glass,0,.3,1.15).scale.set(1.3,.5,1);
+ for(const k of [-1,1]){add(new THREE.SphereGeometry(.45,10,8),dark,k*1.05,.12,.05).scale.set(1,.5,2);flame(k*1.05,.1,-.9,0x7fb0ff,.2)}}
+g.userData.flames=flames;scene.add(g);return g}
+// B-2 bombasi: ortda qoladi, dushman yaqinlashsa yoki vaqti tugasa portlaydi
+let drops=[];
+function dropMine(s){const m=new THREE.Group();m.add(new THREE.Mesh(new THREE.SphereGeometry(1.1,10,8),new THREE.MeshBasicMaterial({color:0x22252b})));
+ m.add(new THREE.Mesh(new THREE.TorusGeometry(1.6,.25,8,24).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xff5a1a})));scene.add(m);
+ drops.push({team:s.team,p:s.p.clone().addScaledVector(dir(s.a),-5),v:s.v.clone().multiplyScalar(.15),t:0,m});sound(s.p,false)}
+function mines(dt){for(const q of drops){q.t+=dt;q.p.addScaledVector(q.v,dt);
+ const near=q.t>.6&&(ships.some(o=>o.team!==q.team&&!o.dead&&o.p.distanceTo(q.p)<10)||planets.some(b=>b.base&&b.base.team!==q.team&&b.base.p.distanceTo(q.p)<12));
+ if(!near&&q.t<4&&!hitBody(q.p))continue;
+ q.done=true;for(let i=0;i<4;i++)explode(q.p.clone().add(new V((i%2?1:-1)*7,0,(i<2?1:-1)*7)));explode(q.p);sound(q.p,true);
+ for(const b of planets)if(b.base&&b.base.team!==q.team&&b.base.p.distanceTo(q.p)<30)hitBase(b,200);
+ for(const o of ships)if(o.team!==q.team&&o.p.distanceTo(q.p)<30&&!hurt(o,100,q.team))return}
+ drops=drops.filter(q=>!q.done||(scene.remove(q.m),false))}
+// SR-71 lazeri: nur bir zumda yetib boradi, yo'lidagi birinchi nishonga tegadi
+let beamT=0;const beamMesh=new THREE.Group();
+for(const [w,c,o] of [[.18,0xffffff,1],[.6,0xd45cff,.45]])beamMesh.add(new THREE.Mesh(new THREE.CylinderGeometry(w,w,1,8).rotateX(Math.PI/2).translate(0,0,.5),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false})));
+beamMesh.visible=false;scene.add(beamMesh);let beamLen=0;
+function beam(me){const d=dir(me.a),from=me.p.clone().addScaledVector(d,4);let len=110,hit=null,base=null;
+ const along=(p,rad)=>{const rel=p.clone().sub(from),t=rel.dot(d);return t>0&&t<len&&rel.addScaledVector(d,-t).length()<rad?t:0};
+ for(const b of bodies){const t=along(b.p,b.r);if(t){len=Math.max(0,t-b.r);hit=base=null}}
+ for(const b of planets)if(b.base&&b.base.team!==0){const t=along(b.base.p,4.5);if(t){len=t;base=b;hit=null}}
+ for(const o of ships)if(o.team!==0&&!o.dead){const t=along(o.p,2.8);if(t){len=t;hit=o;base=null}}
+ beamLen=len;beamT=.17;sound(me.p,false);
+ const end=from.clone().addScaledVector(d,len),dmg=[12,16,20][gear.laser];
+ if(hit||base){for(let i=0;i<3;i++)puff(end,0xe08bff,1.4,.25,10,0)}
+ if(base)hitBase(base,dmg*.8);if(hit)hurt(hit,dmg,0)}
+function reset(){beamT=0;drops.forEach(q=>scene.remove(q.m));drops=[];drones.forEach(d=>scene.remove(d.g));drones=[];bonuses.forEach(placeBonus);closeFact();asked.clear();planets.forEach(removeBase);ships.forEach(s=>scene.remove(s.m,s.l));shots.forEach(s=>scene.remove(s.m));shots=[];[...missiles,...bombs].forEach(q=>scene.remove(q.m));missiles=[];bombs=[];fx.forEach(e=>scene.remove(e.m));fx=[];keys={};score=[0,0];T=0;orbit(0);ships=[];for(let t=0;t<2;t++)for(let i=0;i<4;i++)ships.push(makeShip(t,i));ships[0].skin=-1;applyGear()}
+// effektlar: porlash, uchqun, portlash
+const dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.3,'rgba(255,255,255,.8)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+let fx=[];
+function puff(p,color,size,life,speed,grow){const m=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.position.copy(p);m.scale.setScalar(size);scene.add(m);
+fx.push({m,size,life,max:life,grow,v:new V(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(speed*(.4+Math.random()*.6))})}
+function explode(p){puff(p,0xffffff,8,.25,0,2);puff(p,0xff8c2a,6,.6,0,3);for(let i=0;i<40;i++)puff(p,[0xffd35a,0xff7a1a,0xff3b1a][i%3],.7+Math.random()*1.4,.5+Math.random()*.8,18,0);
+const ring=new THREE.Mesh(new THREE.RingGeometry(.85,1,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xffc070,transparent:true,side:2,blending:THREE.AdditiveBlending,depthWrite:false}));ring.position.copy(p);scene.add(ring);fx.push({m:ring,size:1,life:.7,max:.7,grow:13,v:new V()})}
+function animateFx(dt){fx=fx.filter(e=>{e.life-=dt;if(e.life<=0){scene.remove(e.m);e.m.material.dispose();return false}const k=e.life/e.max;e.m.position.addScaledVector(e.v,dt);e.m.material.opacity=k;e.m.scale.setScalar(e.size*(1+e.grow*(1-k)));return true})}
+// ovozlar kod bilan hosil qilinadi; uzoqdagi ovoz pastroq
+let audio=null,mute=false;
+function sound(p,boom){if(!audio||mute)return;const vol=Math.max(0,1-p.distanceTo(ships[0].p)/130);if(!vol)return;const t=audio.currentTime,g=audio.createGain(),len=boom?.7:.13;g.connect(audio.destination);
+g.gain.setValueAtTime(vol*(boom?.35:.08),t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+const o=audio.createOscillator();o.type=boom?'sawtooth':'square';o.frequency.setValueAtTime(boom?110:880,t);o.frequency.exponentialRampToValueAtTime(boom?25:180,t+len);o.connect(g);o.start(t);o.stop(t+len)}
+// o'q: yorug' nayza va ortidagi iz
+function bolt(color){const g=new THREE.Group(),add=(geo,op,c)=>g.add(new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false})));
+add(new THREE.CylinderGeometry(.16,.16,2.2,6).rotateX(Math.PI/2),1,0xffffff);add(new THREE.CylinderGeometry(.4,.4,2.6,8).rotateX(Math.PI/2),.5,color);
+add(new THREE.ConeGeometry(.3,5,6).rotateX(-Math.PI/2).translate(0,0,-3.5),.35,color);scene.add(g);return g}
+function fire(s){const d=dir(s.a),color=s.team?0xff3355:0x33ffcc,m=bolt(color);puff(s.p.clone().addScaledVector(d,3),color,3,.12,0,.5);sound(s.p,false);shots.push({team:s.team,p:s.p.clone().addScaledVector(d,2.5),v:s.v.clone().addScaledVector(d,s.me?myHull().bullet:38),life:2.5,m})}
+// asteroidga urilish: ozgina zarar va kichik silkinish
+const _a=new V(),UP=new V(0,1,0);
+function rockHit(s){const R=s.p.length();for(const b of belts){const u=b.userData;if(R<u.r1-6||R>u.r2+6)continue;
+ _a.copy(s.p).applyAxisAngle(UP,-b.rotation.y);
+ for(const [x,z,size] of u.rocks){const dx=_a.x-x,dz=_a.z-z,min=size+1.2;if(dx*dx+dz*dz<min*min){
+  const n=new V(dx,0,dz).normalize().applyAxisAngle(UP,b.rotation.y),inward=s.v.dot(n);if(inward<0)s.v.addScaledVector(n,-inward*1.4);return true}}}
+ return false}
+// zarar; o'yin tugasa false qaytaradi
+function hurt(o,dmg,by){if(o.dead||o.safe>0)return true;o.hp-=dmg;if(o.hp<=0)kill(o,by);return on}
+function nearestFoe(s,range){let t=null,best=range;for(const o of ships)if(o.team!==s.team&&!o.dead){const d=s.p.distanceTo(o.p);if(d<best){best=d;t=o}}return t}
+// 1-qurol: o'zi quvadigan raketa
+function launch(s){const d=dir(s.a),m=new THREE.Group(),color=s.team?0xff3355:0x33ffcc;
+const part=(geo,c,z)=>{const o=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c}));o.position.z=z;m.add(o)};
+part(new THREE.CylinderGeometry(.35,.35,2.2,8).rotateX(Math.PI/2),0xdfe6f5,0);part(new THREE.ConeGeometry(.35,.9,8).rotateX(Math.PI/2),color,1.55);scene.add(m);
+missiles.push({team:s.team,p:s.p.clone().addScaledVector(d,3),v:s.v.clone().addScaledVector(d,25),t:nearestFoe(s,350),life:6,trail:0,m});sound(s.p,false)}
+// 3-qurol: gravitatsion bomba (uchadi, keyin hammani tortadi, oxirida portlaydi)
+function dropBomb(s){const m=new THREE.Group();m.add(new THREE.Mesh(new THREE.SphereGeometry(1.4,16,12),new THREE.MeshBasicMaterial({color:0x14002a})));
+m.add(new THREE.Mesh(new THREE.TorusGeometry(2.6,.25,8,32).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xb470ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})));scene.add(m);
+bombs.push({team:s.team,p:s.p.clone(),v:s.v.clone().addScaledVector(dir(s.a),40),t:0,open:false,m});sound(s.p,false)}
+function weapons(dt){
+for(const q of missiles){q.life-=dt;q.trail-=dt;
+ if(q.t&&q.t.dead)q.t=null;
+ if(q.t){const want=q.t.p.clone().sub(q.p).setLength(70).addScaledVector(q.t.v,.5);q.v.lerp(want,Math.min(1,dt*2.2))}
+ q.p.addScaledVector(q.v,dt);if(q.trail<=0){puff(q.p,0xffa040,1.6,.35,1,0);q.trail=.04}
+ if(hitBody(q.p))q.life=0;
+ const pb=q.life>0&&planets.find(b=>b.base&&b.base.team!==q.team&&b.base.p.distanceTo(q.p)<6);if(pb){q.life=0;explode(q.p);sound(q.p,true);hitBase(pb,90)}
+ if(!q.t){const b=planets.find(b=>b.base&&b.base.team!==q.team&&b.base.p.distanceTo(q.p)<200);if(b)q.v.lerp(b.base.p.clone().sub(q.p).setLength(70),Math.min(1,dt*2.2))}
+ const o=ships.find(s=>s.team!==q.team&&!s.dead&&s.p.distanceTo(q.p)<3);if(o&&q.life>0){q.life=0;explode(q.p);sound(q.p,true);if(!hurt(o,o.max*.5,q.team))return}}
+missiles=missiles.filter(q=>q.life>0||(scene.remove(q.m),false));
+for(const w of bombs){w.t+=dt;
+ if(w.t<1.2){w.p.addScaledVector(w.v,dt)}else w.open=true;
+ if(w.t>5.2){w.done=true;explode(w.p);explode(w.p);sound(w.p,true);for(const b of planets)if(b.base&&b.base.team!==w.team&&b.base.p.distanceTo(w.p)<30)hitBase(b,150);for(const o of ships)if(o.team!==w.team&&o.p.distanceTo(w.p)<25&&!hurt(o,60,w.team))return}}
+bombs=bombs.filter(w=>!w.done||(scene.remove(w.m),false))}
+function kill(s,by){if(s.team===1&&by===0)earn(50);explode(s.p);sound(s.p,true);s.dead=3;s.m.visible=s.l.visible=false;score[by]++;
+if(score[by]>=40)finish(by)}
+// mahorat: turn=burilish, cool=o'qlar orasi, err=nishon xatosi, range=otish masofasi
+const ALLY={turn:4,cool:.65,err:0,range:58};
+const LEVELS={oson:{turn:1.8,cool:2.4,err:.22,range:36},orta:{turn:2.8,cool:1.3,err:.08,range:46},qiyin:{turn:4,cool:.65,err:0,range:58}};
+let level='orta';
+function bot(s,dt){const k=s.team?LEVELS[level]:ALLY,me=ships[0];
+ s.rcd-=dt;if(s.rcd<=0){const every=s.team?{oson:0,orta:16,qiyin:10}[level]:13,t=every&&nearestFoe(s,120);if(t&&t.safe<=0){launch(s);s.rcd=every}else s.rcd=1}let t=null,best=1e9,low=1e9;s.far=false;for(const o of ships)if(o.team!==s.team&&!o.dead){// sheriklar sizga yaqin dushmanni birinchi nishonga oladi
+ const d=s.p.distanceTo(o.p),score=d+(!s.team&&!me.dead?me.p.distanceTo(o.p)*.6:0)+(o.safe>0?60:0);if(score<low){low=score;best=d;t=o}}
+let want,gas=0;const danger=bodies.find(b=>s.p.distanceTo(b.p)<b.r+(b.d?14:50));
+if(danger){want=s.p.clone().sub(danger.p);gas=22}
+else if(s.p.length()>1850){want=s.p.clone().negate();gas=18}
+else if(goal(s)&&(!t||best>(s.i%2?130:65))){const b=goal(s),e=b.base,d=s.p.distanceTo(b.p);
+ const spot=e?e.p:new V().subVectors(s.p,b.p).setLength(b.r+26).add(b.p),to=spot.clone().sub(s.p),dist=to.length();
+ if(e&&dist<k.range+8){want=to;gas=s.v.length()>8?0:2;if(s.v.length()>8)s.v.multiplyScalar(Math.exp(-1.5*dt));
+  if(Math.abs(Math.atan2(Math.sin(Math.atan2(to.x,to.z)-s.a),Math.cos(Math.atan2(to.x,to.z)-s.a)))<.15&&s.cool<=0){fire(s);s.cool=k.cool}}
+ else{const vel=b.v.clone();
+  want=to.setLength(Math.min(28,dist*.6)).add(vel).sub(s.v);gas=Math.min(22,want.length()*2);s.far=d>180;if(s.far)want=b.p.clone().sub(s.p)}}
+else if(t){want=t.p.clone().sub(s.p).addScaledVector(t.v.clone().sub(s.v),best/38);
+ // uzoqda: nishonga yaqinlashish uchun nisbiy tezlikni to'g'rilaydi
+ if(best>35){want=t.p.clone().sub(s.p).setLength(Math.min(18,best*.3)).add(t.v).sub(s.v);gas=Math.min(16,want.length())}else gas=t.v.distanceTo(s.v)>6?4:0}
+else return;
+let da=Math.atan2(want.x,want.z)-s.a;da=Math.atan2(Math.sin(da),Math.cos(da));s.a+=Math.max(-k.turn*dt,Math.min(k.turn*dt,da));
+s.th=gas>2&&Math.abs(da)<.7;
+s.far=!danger&&s.far&&Math.abs(da)<.4;
+if(Math.abs(da)<.7)s.v.addScaledVector(dir(s.a),gas*dt);
+if(t&&best<k.range&&Math.abs(da)<.2&&s.cool<=0){const a=s.a;s.a+=(Math.random()-.5)*2*k.err;fire(s);s.a=a;s.cool=k.cool}}
+function step(dt){T+=dt;orbit(T);
+for(const s of ships){if(s.dead){s.dead-=dt;if(s.dead<=0){respawn(s);s.m.visible=s.l.visible=true}continue}
+ s.cool-=dt;s.safe-=dt;
+ if(s.me){const H=myHull();if(keys.jx)s.a-=H.turn*keys.jx*dt;if(keys.a)s.a+=H.turn*dt;if(keys.d)s.a-=H.turn*dt;if(keys.w||keys.jw)s.v.addScaledVector(dir(s.a),H.thrust*dt);if(keys.s||keys.js)s.v.multiplyScalar(Math.exp(-3.5*dt));s.mcd-=dt;if(keys.g&&gear.hull===2&&s.mcd<=0){dropMine(s);s.mcd=2.5}
+  if(keys.f&&s.cool<=0){playerFire(s);s.cool=gear.hull===3?.15:.3;if(!on)return}s.th=!!(keys.w||keys.jw);
+  s.rcd-=dt;s.bombCd-=dt;if(s.ammo<4){s.reload+=dt;if(s.reload>=7){s.ammo++;s.reload=0}}
+  if(keys.r&&s.rcd<=0&&s.ammo>0){launch(s);s.ammo--;s.rcd=.6}
+  if(keys.b&&s.bombCd<=0){dropBomb(s);s.bombCd=18}}else{bot(s,dt);
+  for(const b of planets)if(b.base&&b.base.team!==s.team){const n=s.p.clone().sub(b.base.p),d=n.length();if(d<18){n.divideScalar(d);const inward=s.v.dot(n);if(inward<0)s.v.addScaledVector(n,-inward*Math.min(1,dt*6));s.v.addScaledVector(n,20*(1-d/18)*dt)}}
+  // avtopilot: Quyosh va sayyoralarga urilishdan saqlovchi yordamchi dvigatel
+  for(const b of bodies){const n=s.p.clone().sub(b.p),d=n.length(),safe=b.r+(b.d?20:80);if(d<safe){n.divideScalar(d);const inward=s.v.dot(n);if(inward<0)s.v.addScaledVector(n,-inward*Math.min(1,dt*5));s.v.addScaledVector(n,(b.gm/(d*d)+14*(1-d/safe))*dt)}}}
+ move(s,dt);
+ // tezlik cheklovi va yumshoq chegara (chegara endi o'ldirmaydi)
+ const calm=!bodies.some(b=>s.p.distanceTo(b.p)<b.r*3+15);s.warp=calm&&(s.me?!!keys.x:s.far);
+ if(s.warp){s.v.addScaledVector(dir(s.a),90*dt);s.th=true}
+ const cap=s.warp?160:s.me?myHull().speed:30,sp=s.v.length();if(sp>cap)s.v.setLength(Math.max(cap,sp*Math.exp(-2.5*dt)));
+ const R=s.p.length();if(R>1920){const n=s.p.clone().divideScalar(R),out=s.v.dot(n);if(out>0)s.v.addScaledVector(n,-out*Math.min(1,dt*(R-1920)*.2));s.v.addScaledVector(n,-(R-1920)*.8*dt);
+  if(R>2000){s.p.setLength(2000);const o=s.v.dot(n);if(o>0)s.v.addScaledVector(n,-o)}}
+ s.rock-=dt;
+ if(s.rock<=0&&rockHit(s)){s.rock=.8;if(s.safe<=0){s.hp-=5;for(let i=0;i<10;i++)puff(s.p,0xc9b8a0,1.2,.4,10,0);sound(s.p,false);if(s.hp<=0){kill(s,1-s.team);if(!on)return;continue}}}
+ // raqib bazasiga urilish: kema ham, baza ham yo'q bo'ladi
+ {const b=planets.find(b=>b.base&&b.base.team!==s.team&&b.base.p.distanceTo(s.p)<4.6);
+  if(b&&s.safe<=0){hitBase(b,b.base.hp);s.hp=0;kill(s,1-s.team);if(!on)return;continue}}
+ if(hitBody(s.p)){kill(s,1-s.team);if(!on)return}}
+for(const q of shots){move(q,dt);q.life-=dt;if(hitBody(q.p))q.life=0;
+ if(q.life>0){const o=ships.find(s=>s.team!==q.team&&!s.dead&&s.p.distanceTo(q.p)<2.2);if(o){q.life=0;for(let i=0;i<8;i++)puff(q.p,o.safe>0?0x66aaff:0xffc04a,1,.3,12,0);if(o.safe<=0){o.hp-=o.me?12:q.dmg||25;if(o.hp<=0){kill(o,q.team);if(!on)return}}}}}
+weapons(dt);if(!on)return;
+for(const q of shots)if(q.life>0){const b=planets.find(b=>b.base&&b.base.team!==q.team&&b.base.p.distanceTo(q.p)<4.5);if(b){q.life=0;for(let i=0;i<6;i++)puff(q.p,0xffc04a,1.2,.3,12,0);hitBase(b,q.dmg?q.dmg*.8:20)}}
+if(factTimer>0&&(factTimer-=dt)<=0)$('fact').hidden=true;
+pickups(dt);mines(dt);if(!on)return;beamT-=dt;droneStep(dt);territory(dt);if(!on)return;
+shots=shots.filter(q=>q.life>0||(scene.remove(q.m),false))}
+const look=new V();let frame=0;
+// kichik xarita: yuqoridan ko'rinish (x o'ngga, z pastga)
+const mc=$('map').getContext('2d'),BODY=['#ffc857','#a89f94','#e6b87a','#3f8fe0','#d9633f','#d8b48c','#e8d29a','#8fd8e0','#4a6fe0'];
+$('map').onclick=()=>$('map').classList.toggle('big');
+function minimap(){const R=d=>190*Math.sqrt(Math.min(d,2000)/2000),f=p=>R(p.length())/(p.length()||1),X=p=>200+p.x*f(p),Y=p=>200+p.z*f(p);mc.clearRect(0,0,400,400);mc.textAlign='center';mc.font='600 17px system-ui';
+mc.lineWidth=1;mc.strokeStyle='rgba(142,163,199,.25)';for(const b of big.slice(1)){if(b.par)continue;mc.beginPath();mc.arc(200,200,R(b.d),0,7);mc.stroke()}
+mc.strokeStyle='rgba(255,200,87,.6)';mc.beginPath();mc.arc(200,200,190,0,7);mc.stroke();
+big.forEach((b,i)=>{const x=X(b.p),y=Y(b.p),r=i?4+b.r*.2:9;mc.fillStyle='#'+b.c.toString(16).padStart(6,'0');mc.beginPath();mc.arc(x,y,r,0,7);mc.fill();
+ mc.fillStyle='#c5d3ee';mc.fillText(tr(b.n).slice(0,3),x,y-r-3)});
+for(const s of ships){if(s.dead||s.me)continue;const x=X(s.p),y=Y(s.p);mc.fillStyle=s.team?'#ff4a62':'#2fd8b8';
+ if(s.team){mc.fillRect(x-5,y-5,10,10)}else{mc.beginPath();mc.arc(x,y,6,0,7);mc.fill()}}
+for(const b of planets)if(b.base){const x=X(b.p),y=Y(b.p);mc.strokeStyle=mc.fillStyle=b.owner?'#ff4a62':'#2fd8b8';mc.lineWidth=3;mc.beginPath();mc.arc(x,y,13,0,7);mc.stroke();mc.fillRect(x+9,y-18,12,8);mc.fillRect(x+8,y-18,2,18)}
+for(const q of bonuses)if(!(q.wait>0)){mc.fillStyle=BONUS[q.type][0];mc.fillRect(X(q.p)-2,Y(q.p)-2,5,5)}
+for(const w of bombs){mc.strokeStyle='#b470ff';mc.lineWidth=3;mc.beginPath();mc.arc(X(w.p),Y(w.p),11,0,7);mc.stroke()}
+const me=ships[0];if(!me.dead){mc.save();mc.translate(X(me.p),Y(me.p));mc.rotate(Math.PI-me.a);mc.fillStyle='#fff';mc.strokeStyle='#000';mc.lineWidth=2;mc.beginPath();mc.moveTo(0,-14);mc.lineTo(9,10);mc.lineTo(0,5);mc.lineTo(-9,10);mc.closePath();mc.stroke();mc.fill();mc.restore()}}
+function draw(){const me=ships[0];
+for(const s of ships){s.m.position.copy(s.p);s.m.rotation.y=s.a;s.m.scale.setScalar(far?18:1);for(const f of s.m.userData.flames)f.scale.set(1,1,s.th?1.3+Math.random()*.6:.25);s.l.position.set(s.p.x,4,s.p.z);s.l.visible=!s.dead&&!(s.me&&chase&&!far)}
+for(const q of shots){q.m.position.copy(q.p);q.m.lookAt(_d.copy(q.p).add(q.v))}
+const k=Math.max(1,1/cam.aspect);
+if(far){cam.up.set(0,1,0);look.set(0,0,0);cam.position.set(0,3500*k,2300*k)}else if(chase){const d=dir(me.a);cam.position.copy(me.p).addScaledVector(d,-22);cam.position.y=9;look.copy(me.p).addScaledVector(d,18)}else{look.copy(me.p);cam.position.set(me.p.x,95*k,me.p.z+68*k)}cam.lookAt(look);
+$('us').textContent=score[0];$('them').textContent=score[1];$('s').textContent=me.dead?0:Math.max(0,me.hp);$('v').textContent=me.v.length().toFixed(1);$('g').textContent=me.near?tr(me.near):'-';$('warn').hidden=!(on&&me.p.length()>1880);
+for(const b of bodies)if(b.moon)b.l.visible=!far&&me.p.distanceTo(b.p)<220;
+for(const q of missiles){q.m.position.copy(q.p);q.m.lookAt(_d.copy(q.p).add(q.v))}
+for(const w of bombs){w.m.position.copy(w.p);const ring=w.m.children[1];ring.rotation.y+=.2;ring.scale.setScalar(w.open?1+3*(1-(performance.now()/600)%1):1)}
+$('wp').textContent=me.ammo;$('bm').textContent=me.bombCd>0?Math.ceil(me.bombCd)+' s':tr('tayyor');
+for(const b of planets){b.cz.position.copy(b.p);const busy=!b.base&&b.prog>0;
+ b.cz.material.color.setHex(b.base?TC[b.owner]:busy?TC[b.by]:0xffffff);b.cz.material.opacity=b.base?.8:busy?.4+.4*Math.abs(Math.sin(performance.now()/150)):.18;
+ if(b.base){const x=b.base;x.g.position.copy(x.p);x.g.rotation.y+=.02;x.flag.position.set(b.p.x,b.p.y+b.r-.5,b.p.z);x.flag.scale.setScalar(far?10:Math.max(1,b.r/8));
+  x.bar.position.set(x.p.x,6,x.p.z);x.bar.scale.set(.07*Math.max(0,x.hp)/300,.008,1);x.bar.visible=!far}}
+const here=planets.find(b=>me.p.distanceTo(b.p)<zoneR(b));
+$('cap').textContent=!here?'':here.base?(here.owner?tr('Dushman bazasi: ')+tr(here.n)+tr(" (uni yo'q qiling)"):tr('Bizning baza: ')+tr(here.n)):tr('Egallanmoqda: ')+tr(here.n)+' '+Math.round(here.prog/CAPTURE*100)+'%';
+$('bz').textContent=held(0);$('bz2').textContent=held(1);
+for(const q of bonuses){q.g.visible=!q.wait||q.wait<=0;q.g.position.copy(q.p);q.g.rotation.y+=.03;q.l.position.set(q.p.x,4,q.p.z);q.l.visible=q.g.visible&&!far&&ships[0].p.distanceTo(q.p)<130}
+drones.forEach(d=>{d.g.position.copy(d.p);d.g.rotation.y+=.1;d.g.visible=!ships[0].dead});
+for(const q of drops){q.m.position.copy(q.p);q.m.children[1].visible=Math.sin(q.t*14)>-.3}
+{const m=ships[0];beamMesh.visible=beamT>0&&!m.dead;if(beamMesh.visible){beamMesh.position.copy(m.p).addScaledVector(dir(m.a),4);beamMesh.rotation.y=m.a;beamMesh.scale.set(1,1,beamLen)}}
+minimap();if(!(frame++%(bombs.length?2:4)))warp();ren.render(scene,cam)}
+let last=0,left=0;
+function loop(t){if(!paused)animateFx(Math.min((t-last)/1000,.05));left+=Math.min((t-last)/1000,.05);last=t;while(left>=1/60){if(on&&!paused)step(1/60);left-=1/60}draw();requestAnimationFrame(loop)}
+const map={KeyA:'a',ArrowLeft:'a',KeyD:'d',ArrowRight:'d',KeyW:'w',ArrowUp:'w',KeyS:'s',ArrowDown:'s',Space:'f',ShiftLeft:'x',ShiftRight:'x',KeyE:'r',KeyQ:'b',KeyG:'g'};
+const zoom=()=>{far=!far;zc()};
+const view=()=>{chase=!chase;far=false;zc()};
+$('c').onclick=()=>{view();$('c').blur()};
+$('z').onclick=()=>{zoom();$('z').blur()};
+addEventListener('keydown',e=>{if(e.code==='KeyM')zoom();if(e.code==='KeyV')view();if(on&&map[e.code]){keys[map[e.code]]=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=false});
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>keys[k]=true;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false});
+addEventListener('keydown',e=>{if(e.code==='KeyN')mute=!mute});
+$('fx').onclick=()=>{closeFact();$('fx').blur()};
+$('ask').onclick=()=>{$('ask').blur();ask()};
+addEventListener('keydown',e=>{if($('fact').hidden||!on)return;if(e.code==='KeyT'&&!$('ask').hidden)ask();const n=['1','2','3'].indexOf(e.key);if(n>=0&&paused&&$('opts').children.length===3)answer(n)});
+// aylana joystik: yon = burilish (qancha surilsa shuncha tez), tepa = gaz, past = tormoz
+const joy=$('joy'),knob=$('knob');let joyId=null;
+function joyMove(e){const q=joy.getBoundingClientRect(),R=q.width/2;let x=(e.clientX-q.left-R)/(R*.75),y=(e.clientY-q.top-R)/(R*.75);const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
+knob.style.transform=`translate(${x*R*.6}px,${y*R*.6}px)`;const ax=Math.abs(x);keys.jx=ax<.15?0:Math.sign(x)*Math.pow((ax-.15)/.85,1.4)*$('sens').value;keys.jw=y<-.4;keys.js=y>.6}
+function joyEnd(e){if(e.pointerId!==joyId)return;joyId=null;knob.style.transform='';keys.jx=0;keys.jw=keys.js=false}
+joy.onpointerdown=e=>{joyId=e.pointerId;joy.setPointerCapture(joyId);joyMove(e);e.preventDefault()};
+joy.onpointermove=e=>{if(e.pointerId===joyId)joyMove(e)};
+joy.onpointerup=joy.onpointercancel=joy.onlostpointercapture=joyEnd;
+$('sh').onclick=()=>{$('sh').blur();openShop()};$('sh2').onclick=openShop;$('close').onclick=closeShop;$('coin').textContent=gear.coins;
+function saveMenu(){try{localStorage.setItem('kj-menu',JSON.stringify({lv:$('lv').value,sens:$('sens').value,sys:$('sys').value,lang:$('lang').value}))}catch(e){}}
+function syncMenu(){document.querySelectorAll('.seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===$(g.dataset.for).value))));
+ document.querySelectorAll('.sysb').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sys===$('sys').value)));$('mcoin').textContent=gear.coins}
+$('lang').value=/^uz/i.test(navigator.language||'')?'uz':'en';
+try{const m=JSON.parse(localStorage.getItem('kj-menu'));if(m)for(const k of ['lv','sens','sys','lang'])if(m[k]&&[...$(k).options].some(o=>o.value===m[k]))$(k).value=m[k]}catch(e){}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{$(b.parentNode.dataset.for).value=b.dataset.v;saveMenu();syncMenu();if(b.parentNode.dataset.for==='lang'){LANG=$('lang').value;applyLang()}});
+document.querySelectorAll('.sysb').forEach(b=>b.onclick=()=>{$('sys').value=b.dataset.sys;saveMenu();syncMenu();const S=SYSTEMS[b.dataset.sys];$('goalm').textContent=S.goal});
+LANG=$('lang').value;syncMenu();applyLang();$('goalm').textContent=SYSTEMS[$('sys').value].goal;
+$('go').onclick=()=>{$('result').hidden=true;try{audio=audio||new AudioContext();audio.resume()}catch(e){}level=$('lv').value;if($('sys').value!==curSys)buildSystem($('sys').value);reset();on=true;$('menu').hidden=true;$('go').blur()};
+buildSystem('quyosh');reset();requestAnimationFrame(loop);
+</script>
