@@ -702,21 +702,52 @@ function updMp(){const st=mpState,idle=st==='idle',host=st==='hosting'||st==='ho
  if(mpMsgK)$('mpmsg').textContent=mpMsgK.map(p=>typeof p==='string'?tr(p):p).join('');updResume()}
 function mpHud(on){$('sh').hidden=$('sv').hidden=on;$('botl').dataset.i=on&&net.mode==='duel'?'Raqib':'Botlar';$('botl').textContent=tr($('botl').dataset.i)}
 function redrawLabels(){scene.traverse(o=>{if(o.userData&&o.userData.redraw)o.userData.redraw()})}
-function cleanup(){try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}conn=peer=null;guestInfo=null;net.gs=null}
+function cleanup(){const c=conn,p=peer;conn=peer=null;guestInfo=null;net.gs=null;try{c&&c.close()}catch(e){}try{p&&p.destroy()}catch(e){}}
 function mpClose(msg){cleanup();net.on=net.host=net.guest=false;mpState='idle';myIdx=0;for(const k in nicks)delete nicks[k];redrawLabels();mpHud(false);mpMsgK=null;$('mpmsg').textContent='';if(msg)mpMsg(msg);updMp()}
-function mpFail(e){const t=e&&e.type;cleanup();mpState='idle';mpMsg(t==='peer-unavailable'?'Xona topilmadi':t==='full'?"Xona to'lgan":t==='timeout'?"Ulanib bo'lmadi. Kod yoki tarmoqni tekshiring.":'Tarmoq xatosi');if(t&&!['peer-unavailable','full','timeout'].includes(t))$('mpmsg').textContent+=' ('+t+')';updMp()}
-function mpHost(tries=0){if(typeof Peer==='undefined'){mpMsg('Tarmoq moduli yuklanmadi');return}
+function mpFail(e){const t=e&&e.type,known=['peer-unavailable','full','timeout'].includes(t);cleanup();mpState='idle';
+ mpMsg(t==='peer-unavailable'?'Xona topilmadi':t==='full'?"Xona to'lgan":t==='timeout'?"Ulanib bo'lmadi. Kod yoki tarmoqni tekshiring.":'Tarmoq xatosi',...(t&&!known?[' ('+t+(e.message?': '+String(e.message).slice(0,80):'')+')']:[]));updMp()}
+// ---- Firestore orqali signal beruvchi WebRTC (PeerJS serveri kerak emas) ----
+class FsDC{constructor(pc){this.pc=pc;this.h={};this.open=false;this.closed=false;this.ch=null;this.tm=0;
+ pc.onconnectionstatechange=()=>{const st=pc.connectionState;clearTimeout(this.tm);if(st==='failed'||st==='closed')this.close();else if(st==='disconnected')this.tm=setTimeout(()=>{if(pc.connectionState!=='connected')this.close()},6000)}}
+ on(e,f){(this.h[e]=this.h[e]||[]).push(f);return this}
+ emit(e,a){(this.h[e]||[]).slice().forEach(f=>{try{f(a)}catch(x){console.error(x)}})}
+ bind(ch){this.ch=ch;ch.onopen=()=>{this.open=true;this.emit('open')};ch.onclose=()=>this.close();
+  ch.onmessage=ev=>{let d;try{d=JSON.parse(ev.data)}catch(x){return}this.emit('data',d)};if(ch.readyState==='open'){this.open=true;setTimeout(()=>this.emit('open'),0)}}
+ send(d){if(this.ch&&this.ch.readyState==='open')this.ch.send(JSON.stringify(d))}
+ close(){if(this.closed)return;this.closed=true;this.open=false;clearTimeout(this.tm);try{this.ch&&this.ch.close()}catch(e){}try{this.pc.close()}catch(e){}this.emit('close')}}
+class FsPeer{constructor(id,opts){if(typeof id!=='string'){opts=id;id=null}this.id=id;this.cfg=(opts&&opts.config)||{};this.h={};this.conns={};this.unsubs=[];this.destroyed=false;this.room=id?fdb.collection('rooms').doc(id):null;
+  setTimeout(()=>id?this.startHost():this.emit('open','guest'),0)}
+ on(e,f){(this.h[e]=this.h[e]||[]).push(f);return this}
+ emit(e,a){(this.h[e]||[]).slice().forEach(f=>f(a))}
+ err(type,e){if(!this.destroyed)this.emit('error',{type,message:e&&e.message||''})}
+ pc(){return new RTCPeerConnection({iceServers:this.cfg.iceServers||[]})}
+ gathered(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,5000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}}})}
+ async startHost(){try{const old=await this.room.get();if(old.exists&&Date.now()-(old.data().at||0)<2*3600e3)return this.err('unavailable-id');
+  await this.room.set({at:Date.now()});
+  this.unsubs.push(this.room.collection('calls').onSnapshot(s=>s.docChanges().forEach(ch=>{if(ch.type==='removed')return;const d=ch.doc.data();if(d&&d.offer&&!d.answer&&!this.conns[ch.doc.id])this.answer(ch.doc.id,d.offer)}),e=>this.err('signal-error',e)));
+  this.emit('open',this.id)}catch(e){this.err('signal-error',e)}}
+ async answer(cid,offer){const pc=this.pc(),dc=new FsDC(pc);this.conns[cid]=dc;pc.ondatachannel=ev=>{dc.bind(ev.channel);this.emit('connection',dc)};
+  try{await pc.setRemoteDescription({type:'offer',sdp:offer});await pc.setLocalDescription(await pc.createAnswer());await this.gathered(pc);await this.room.collection('calls').doc(cid).set({offer,answer:pc.localDescription.sdp})}catch(e){this.err('signal-error',e)}}
+ connect(id){const cid=Math.random().toString(36).slice(2,10),pc=this.pc(),dc=new FsDC(pc);this.conns[cid]=dc;
+  (async()=>{try{const room=fdb.collection('rooms').doc(id),r=await room.get();if(!r.exists||Date.now()-(r.data().at||0)>2*3600e3)return this.err('peer-unavailable');
+   dc.bind(pc.createDataChannel('kj'));await pc.setLocalDescription(await pc.createOffer());await this.gathered(pc);
+   const ref=room.collection('calls').doc(cid);await ref.set({offer:pc.localDescription.sdp,at:Date.now()});
+   this.unsubs.push(ref.onSnapshot(s=>{const d=s.data();if(d&&d.answer&&!dc.answered){dc.answered=true;pc.setRemoteDescription({type:'answer',sdp:d.answer}).catch(e=>this.err('signal-error',e))}},e=>this.err('signal-error',e)))}catch(e){this.err('signal-error',e)}})();return dc}
+ destroy(){this.destroyed=true;this.unsubs.forEach(u=>{try{u()}catch(e){}});for(const c of Object.values(this.conns))c.close();if(this.id&&this.room)this.room.delete().catch(()=>{})}
+ reconnect(){}}
+const PeerC=()=>fdb&&typeof RTCPeerConnection!=='undefined'?FsPeer:(typeof Peer!=='undefined'?Peer:null);
+function mpHost(tries=0){const PC=PeerC();if(!PC){mpMsg('Tarmoq moduli yuklanmadi');return}
  roomCode=Array.from({length:4},()=>CODE_CH[Math.random()*CODE_CH.length|0]).join('');const code=roomCode;mpState='hosting';mpMsg('Xona ochilmoqda…');updMp();
- try{peer=new Peer('kj-'+code,{config:{iceServers:ICE}})}catch(e){mpFail({type:'init'});return}
+ try{peer=new PC('kj-'+code,{config:{iceServers:ICE}})}catch(e){mpFail({type:'init'});return}
  const p=peer;
  p.on('open',()=>{if(peer!==p)return;mpMsg('Xona kodi: ',code,". Do'stingizga yuboring va kuting.");updMp()});
  p.on('connection',c=>{if(conn){c.on('open',()=>{c.send({k:'full'});setTimeout(()=>c.close(),200)});return}conn=c;c.on('data',hostData);c.on('close',()=>{if(conn===c)onClose()})});
  p.on('error',e=>{if(peer!==p)return;if(e.type==='unavailable-id'&&tries<6){cleanup();mpHost(tries+1);return}mpFail(e)});
  p.on('disconnected',()=>{try{if(peer===p&&!p.destroyed)p.reconnect()}catch(e){}})}
 function mpJoin(code){code=(code||'').trim().toUpperCase();if(code.length!==4){mpMsg('4 ta belgili kodni kiriting');return}
- if(typeof Peer==='undefined'){mpMsg('Tarmoq moduli yuklanmadi');return}
+ const PC=PeerC();if(!PC){mpMsg('Tarmoq moduli yuklanmadi');return}
  mpState='joining';mpMsg('Ulanmoqda…');updMp();const to=setTimeout(()=>{if(mpState==='joining')mpFail({type:'timeout'})},15000);
- try{peer=new Peer({config:{iceServers:ICE}})}catch(e){clearTimeout(to);mpFail({type:'init'});return}
+ try{peer=new PC({config:{iceServers:ICE}})}catch(e){clearTimeout(to);mpFail({type:'init'});return}
  const p=peer;
  p.on('open',()=>{if(peer!==p)return;const c=p.connect('kj-'+code,{reliable:true,serialization:'json'});conn=c;
   c.on('open',()=>{clearTimeout(to);c.send({k:'hi',name:myName(),G:myG()});mpState='guestReady';mpMsg('Ulandi. Host jangni boshlashini kuting…');updMp()});
