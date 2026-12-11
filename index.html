@@ -688,7 +688,8 @@ $('sv').onclick=()=>{$('sv').blur();saveGame()};
 $('resume').onclick=()=>{if(mpState!=='idle')return;$('result').hidden=true;try{audio=audio||new AudioContext();audio.resume()}catch(e){}if(loadGame()){on=true;$('menu').hidden=true}$('resume').blur()};
 // ---- ikki kishilik o'yin (WebRTC / PeerJS) va hisob (Firebase) ----
 const FIREBASE_CONFIG=window.__FBCFG||{apiKey:"AIzaSyBXRnhU1nkTlgzpOXASCTkicexeGY5BPMQ",authDomain:"gravitatsiya-7671mc.firebaseapp.com",projectId:"gravitatsiya-7671mc",storageBucket:"gravitatsiya-7671mc.firebasestorage.app",messagingSenderId:"65636974145",appId:"1:65636974145:web:512816e96253e1935bd0c0"}; // {apiKey:"...",authDomain:"...",projectId:"...",appId:"..."}
-const ICE=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
+const TURN_SERVERS=[]; // o'z TURN serveringiz: [{urls:'turn:host:3478',username:'..',credential:'..'}]
+const ICE=[...TURN_SERVERS,{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:global.stun.twilio.com:3478'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
 const CODE_CH='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r1=n=>Math.round(n*10)/10,KEYS_B=['a','d','w','s','f','x','r','b','g'],KEYS_N=['jx','jw','js'];
 let peer=null,conn=null,mpState='idle',guestInfo=null,roomCode='',snapAcc=0,inAcc=0,lastKeys='',keep=0,mpMsgK=null;
 const myName=()=>($('nick').value.trim()||'Pilot').slice(0,14);
@@ -704,7 +705,7 @@ function mpHud(on){$('sh').hidden=$('sv').hidden=on;$('botl').dataset.i=on&&net.
 function redrawLabels(){scene.traverse(o=>{if(o.userData&&o.userData.redraw)o.userData.redraw()})}
 function cleanup(){const c=conn,p=peer;conn=peer=null;guestInfo=null;net.gs=null;try{c&&c.close()}catch(e){}try{p&&p.destroy()}catch(e){}}
 function mpClose(msg){cleanup();net.on=net.host=net.guest=false;mpState='idle';myIdx=0;for(const k in nicks)delete nicks[k];redrawLabels();mpHud(false);mpMsgK=null;$('mpmsg').textContent='';if(msg)mpMsg(msg);updMp()}
-function mpFail(e){const t=e&&e.type,known=['peer-unavailable','full','timeout'].includes(t);cleanup();mpState='idle';
+function mpFail(e){const t=e&&e.type,known=['peer-unavailable','full','timeout'].includes(t)&&!(e&&e.message);cleanup();mpState='idle';
  mpMsg(t==='peer-unavailable'?'Xona topilmadi':t==='full'?"Xona to'lgan":t==='timeout'?"Ulanib bo'lmadi. Kod yoki tarmoqni tekshiring.":'Tarmoq xatosi',...(t&&!known?[' ('+t+(e.message?': '+String(e.message).slice(0,80):'')+')']:[]));updMp()}
 // ---- Firestore orqali signal beruvchi WebRTC (PeerJS serveri kerak emas) ----
 class FsDC{constructor(pc){this.pc=pc;this.h={};this.open=false;this.closed=false;this.ch=null;this.tm=0;
@@ -721,19 +722,22 @@ class FsPeer{constructor(id,opts){if(typeof id!=='string'){opts=id;id=null}this.
  emit(e,a){(this.h[e]||[]).slice().forEach(f=>f(a))}
  err(type,e){if(!this.destroyed)this.emit('error',{type,message:e&&e.message||''})}
  pc(){return new RTCPeerConnection({iceServers:this.cfg.iceServers||[]})}
- gathered(pc){return new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const t=setTimeout(res,5000);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);res()}}})}
- async startHost(){try{const old=await this.room.get();if(old.exists&&Date.now()-(old.data().at||0)<2*3600e3)return this.err('unavailable-id');
-  await this.room.set({at:Date.now()});
+ rid(){return Math.random().toString(36).slice(2,10)}
+ // ICE nomzodlari bir-bir (trickle) Firestore orqali almashadi: tez ulanadi
+ trickle(pc,ref,me,them,ready){const sent=this.rid();pc.onicecandidate=ev=>{if(ev.candidate)ref.collection('ice').doc(this.rid()).set({f:me,c:JSON.stringify(ev.candidate)}).catch(()=>{})};
+  this.unsubs.push(ref.collection('ice').onSnapshot(s=>s.docChanges().forEach(ch=>{if(ch.type!=='added')return;const d=ch.doc.data();if(!d||d.f!==them)return;ready.then(()=>pc.addIceCandidate(JSON.parse(d.c)).catch(()=>{}))})))}
+ async startHost(){try{const old=await this.room.get();if(old.exists&&Date.now()-(old.data().at||0)<60000)return this.err('unavailable-id');
+  await this.room.set({at:Date.now()});this.hb=setInterval(()=>this.room.set({at:Date.now()}).catch(()=>{}),20000);
   this.unsubs.push(this.room.collection('calls').onSnapshot(s=>s.docChanges().forEach(ch=>{if(ch.type==='removed')return;const d=ch.doc.data();if(d&&d.offer&&!d.answer&&!this.conns[ch.doc.id])this.answer(ch.doc.id,d.offer)}),e=>this.err('signal-error',e)));
   this.emit('open',this.id)}catch(e){this.err('signal-error',e)}}
- async answer(cid,offer){const pc=this.pc(),dc=new FsDC(pc);this.conns[cid]=dc;pc.ondatachannel=ev=>{dc.bind(ev.channel);this.emit('connection',dc)};
-  try{await pc.setRemoteDescription({type:'offer',sdp:offer});await pc.setLocalDescription(await pc.createAnswer());await this.gathered(pc);await this.room.collection('calls').doc(cid).set({offer,answer:pc.localDescription.sdp})}catch(e){this.err('signal-error',e)}}
- connect(id){const cid=Math.random().toString(36).slice(2,10),pc=this.pc(),dc=new FsDC(pc);this.conns[cid]=dc;
-  (async()=>{try{const room=fdb.collection('rooms').doc(id),r=await room.get();if(!r.exists||Date.now()-(r.data().at||0)>2*3600e3)return this.err('peer-unavailable');
-   dc.bind(pc.createDataChannel('kj'));await pc.setLocalDescription(await pc.createOffer());await this.gathered(pc);
-   const ref=room.collection('calls').doc(cid);await ref.set({offer:pc.localDescription.sdp,at:Date.now()});
-   this.unsubs.push(ref.onSnapshot(s=>{const d=s.data();if(d&&d.answer&&!dc.answered){dc.answered=true;pc.setRemoteDescription({type:'answer',sdp:d.answer}).catch(e=>this.err('signal-error',e))}},e=>this.err('signal-error',e)))}catch(e){this.err('signal-error',e)}})();return dc}
- destroy(){this.destroyed=true;this.unsubs.forEach(u=>{try{u()}catch(e){}});for(const c of Object.values(this.conns))c.close();if(this.id&&this.room)this.room.delete().catch(()=>{})}
+ async answer(cid,offer){const pc=this.pc(),dc=new FsDC(pc),ref=this.room.collection('calls').doc(cid);this.conns[cid]=dc;dc.pc=pc;pc.ondatachannel=ev=>{dc.bind(ev.channel);this.emit('connection',dc)};
+  try{await pc.setRemoteDescription({type:'offer',sdp:offer});this.trickle(pc,ref,'h','g',Promise.resolve());await pc.setLocalDescription(await pc.createAnswer());await ref.set({offer,answer:pc.localDescription.sdp})}catch(e){this.err('signal-error',e)}}
+ connect(id){const cid=this.rid(),pc=this.pc(),dc=new FsDC(pc);this.conns[cid]=dc;let ok;const ready=new Promise(r=>ok=r);
+  (async()=>{try{const room=fdb.collection('rooms').doc(id),r=await room.get();if(!r.exists||Date.now()-(r.data().at||0)>60000)return this.err('peer-unavailable');
+   const ref=room.collection('calls').doc(cid);dc.bind(pc.createDataChannel('kj'));this.trickle(pc,ref,'g','h',ready);
+   await pc.setLocalDescription(await pc.createOffer());await ref.set({offer:pc.localDescription.sdp,at:Date.now()});
+   this.unsubs.push(ref.onSnapshot(s=>{const d=s.data();if(d&&d.answer&&!dc.answered){dc.answered=true;pc.setRemoteDescription({type:'answer',sdp:d.answer}).then(ok).catch(e=>this.err('signal-error',e))}},e=>this.err('signal-error',e)))}catch(e){this.err('signal-error',e)}})();return dc}
+ destroy(){this.destroyed=true;clearInterval(this.hb);this.unsubs.forEach(u=>{try{u()}catch(e){}});for(const c of Object.values(this.conns))c.close();if(this.id&&this.room)this.room.delete().catch(()=>{})}
  reconnect(){}}
 const PeerC=()=>fdb&&typeof RTCPeerConnection!=='undefined'?FsPeer:(typeof Peer!=='undefined'?Peer:null);
 function mpHost(tries=0){const PC=PeerC();if(!PC){mpMsg('Tarmoq moduli yuklanmadi');return}
@@ -746,7 +750,7 @@ function mpHost(tries=0){const PC=PeerC();if(!PC){mpMsg('Tarmoq moduli yuklanmad
  p.on('disconnected',()=>{try{if(peer===p&&!p.destroyed)p.reconnect()}catch(e){}})}
 function mpJoin(code){code=(code||'').trim().toUpperCase();if(code.length!==4){mpMsg('4 ta belgili kodni kiriting');return}
  const PC=PeerC();if(!PC){mpMsg('Tarmoq moduli yuklanmadi');return}
- mpState='joining';mpMsg('Ulanmoqda…');updMp();const to=setTimeout(()=>{if(mpState==='joining')mpFail({type:'timeout'})},15000);
+ mpState='joining';mpMsg('Ulanmoqda…');updMp();const to=setTimeout(()=>{if(mpState==='joining')mpFail({type:'timeout',message:conn&&conn.pc?'ice '+conn.pc.iceConnectionState:''})},25000);
  try{peer=new PC({config:{iceServers:ICE}})}catch(e){clearTimeout(to);mpFail({type:'init'});return}
  const p=peer;
  p.on('open',()=>{if(peer!==p)return;const c=p.connect('kj-'+code,{reliable:true,serialization:'json'});conn=c;
